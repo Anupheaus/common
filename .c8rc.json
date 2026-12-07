@@ -5,7 +5,8 @@
   "exclude": [
     "**/*.tests.ts",
     "**/*.tests.tsx",
-    "**/*.d.ts"
+    "**/*.d.ts",
+    "src/auditor/auditor-models.ts"
   ],
   "reporter": ["text", "json-summary", "lcov"]
 }

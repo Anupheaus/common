@@ -182,4 +182,118 @@ describe('events', () => {
 
   });
 
+  describe('Event execution modes', () => {
+
+    it('returns each concurrent handler result in an array', () => {
+      const event = Event.create<() => number>();
+      event(() => 1);
+      event(() => 2);
+      expect(Event.raise(event)).to.eql([1, 2]);
+    });
+
+    it('does not start the next in-turn handler until the previous one has finished', async () => {
+      const event = Event.create<() => PromiseMaybe<string>>({ mode: 'in-turn' });
+      const first = Promise.createDeferred<string>();
+      let isSecondStarted = false;
+      event(() => first);
+      event(() => { isSecondStarted = true; return 'second'; });
+      const result = Event.raise(event);
+      expect(isSecondStarted).to.be.false;
+      first.resolve('first');
+      expect(await result).to.eql(['first', 'second']);
+    });
+
+    it('returns in-turn results synchronously when no handler is asynchronous', () => {
+      const event = Event.create<() => number>({ mode: 'in-turn' });
+      event(() => 1);
+      event(() => 2);
+      expect(Event.raise(event)).to.eql([1, 2]);
+    });
+
+    it('carries on past a rejected in-turn handler, putting the error in its place', async () => {
+      const event = Event.create<() => PromiseMaybe<string>>({ mode: 'in-turn' });
+      const failure = new globalThis.Error('failed');
+      event(() => Promise.reject(failure));
+      event(() => 'next');
+      expect(await Event.raise(event)).to.eql([failure, 'next']);
+    });
+
+    it('skips an in-turn handler unsubscribed by an earlier one', () => {
+      const event = Event.create<() => number>({ mode: 'in-turn' });
+      let unsubscribe: () => void = () => void 0;
+      event(() => { unsubscribe(); return 1; });
+      unsubscribe = event(() => 2);
+      expect(Event.raise(event)).to.eql([1]);
+    });
+
+    it('passes each passthrough result to the next handler', () => {
+      const event = Event.create<(value: number, previous?: number) => number>({ mode: 'passthrough' });
+      event(value => value + 1);
+      event((value, previous = 0) => previous * value);
+      expect(Event.raise(event, 3)).to.equal(12);
+    });
+
+    it('waits for asynchronous passthrough handlers', async () => {
+      const event = Event.create<(previous?: string) => PromiseMaybe<string>>({ mode: 'passthrough' });
+      event(async () => 'a');
+      event(previous => `${previous}b`);
+      expect(await Event.raise(event)).to.equal('ab');
+    });
+
+    it('hands a rejection to the next passthrough handler', async () => {
+      const event = Event.create<(previous?: unknown) => PromiseMaybe<unknown>>({ mode: 'passthrough' });
+      const failure = new globalThis.Error('failed');
+      event(() => Promise.reject(failure));
+      event(previous => previous);
+      expect(await Event.raise(event)).to.equal(failure);
+    });
+
+    it('skips a passthrough handler unsubscribed by an earlier one', () => {
+      const event = Event.create<(previous?: number) => number>({ mode: 'passthrough' });
+      let unsubscribe: () => void = () => void 0;
+      event(() => { unsubscribe(); return 1; });
+      unsubscribe = event(() => 2);
+      expect(Event.raise(event)).to.equal(1);
+    });
+
+  });
+
+  describe('Event state', () => {
+
+    it('reports and changes whether it is enabled', () => {
+      const event = Event.create<() => void>();
+      expect(Event.isEnabled(event)).to.be.true;
+      Event.setEnabled(event, false);
+      expect(Event.isEnabled(event)).to.be.false;
+      Event.setEnabled(event, true);
+      expect(Event.isEnabled(event)).to.be.true;
+    });
+
+    it('counts its current subscriptions', () => {
+      const event = Event.create<() => void>();
+      const unsubscribe = event(() => void 0);
+      event(() => void 0);
+      expect(Event.getSubscriptionCountFor(event)).to.equal(2);
+      unsubscribe();
+      expect(Event.getSubscriptionCountFor(event)).to.equal(1);
+    });
+
+    const operations = {
+      enable: Event.enable,
+      disable: Event.disable,
+      setEnabled: (event: ReturnType<typeof createEvent>) => Event.setEnabled(event, true),
+      isEnabled: Event.isEnabled,
+      getSubscriptionCountFor: Event.getSubscriptionCountFor,
+    };
+
+    Object.entries(operations).forEach(([name, operation]) => {
+      it(`${name} throws once the event is disposed`, () => {
+        const event = createEvent();
+        Event.dispose(event);
+        expect(() => operation(event)).to.throw('disposed');
+      });
+    });
+
+  });
+
 });
