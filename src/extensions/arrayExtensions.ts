@@ -273,7 +273,7 @@ export class ArrayExtensions<T> {
     } else if (isRecord(filterOrItem)) {
       const foundIndex = this.indexOfId(filterOrItem.id);
       if (foundIndex === -1) { return this; }
-      return this.insert(filterOrItem as T);
+      return performUpsert(this, foundIndex, () => filterOrItem as DeepPartial<T>, undefined, foundIndex);
     }
     return this;
   }

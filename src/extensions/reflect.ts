@@ -111,8 +111,9 @@ function navigateToProperty(target: AnyObject, propertyName: string,
     }
     currentTarget = currentTarget[currentProperty] as never;
     currentProperty = propertyNames.shift();
+    if (currentTarget == null) { break; }
   }
-  if (propertyNames.length > 0) { return [undefined, '']; }
+  if (currentTarget == null || propertyNames.length > 0) { return [undefined, '']; }
   return [currentTarget, currentProperty ?? ''];
 }
 
@@ -215,9 +216,9 @@ Object.addMethods(Reflect, [
 
   function checkPropertyAccess(target: AnyObject, propertyName: string, access: PropertyAccess): boolean {
     const [newTarget, newPropertyName] = navigateToProperty(target, propertyName);
-    if (newTarget === null) { throw new InternalError('Access was requested on a property that does not exist.', { meta: { target, propertyName, access } }); }
+    if (newTarget == null) { throw new InternalError('Access was requested on a property that does not exist.', { meta: { target, propertyName, access } }); }
     const definition = Reflect.getDefinition(newTarget, newPropertyName);
-    if (definition === null) { return false; }
+    if (definition == null) { return false; }
     switch (access) {
       case PropertyAccess.CanWrite:
         return is.function(definition.set) || (definition.writable === true);
@@ -422,7 +423,7 @@ Object.addMethods(Reflect, [
           }
           const subObject = {};
           Reflect.set(target, firstKey, subObject);
-          return setByPath(subObject, keys.join(''), createPathIfNotExists);
+          return setByPath(subObject, keys.join(''), value, createPathIfNotExists);
         }
       }
     }
