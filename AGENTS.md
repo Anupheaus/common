@@ -55,7 +55,6 @@ The library is built with TypeScript, exports from `./dist/index.js` with typing
 - `chain` — Fluent optional-pipeline helper.
 - `memoize` — Memoises a function by its arguments.
 - `debounce` — Debounces a function call.
-- `captureConsole` — Redirects `console.*` calls to a callback; Node-only utility used in tests.
 
 **Subscriptions (`src/subscriptions/`)**
 - `createSubscriber<TFunc>()` — Returns `{ subscribe(callback): Unsubscribe, invoke(...args) }`. Simpler than `Event` when you don't need ordering, modes, or previous-event replay. Prefer `Event` for complex lifecycles.
