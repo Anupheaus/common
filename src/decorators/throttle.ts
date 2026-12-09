@@ -1,11 +1,24 @@
 import '../extensions/math';
 
+/** Options for `@throttle`. */
 interface Props {
+  /** How long a result is cached, in ms, from the call that produced it. */
   timeout: number;
+  /** When true, one cached result is returned whatever the arguments. Default false (cached per hash of the argument values). */
   ignoreArguments?: boolean;
 }
 
+/**
+ * Method decorator that caches the method's result per argument values for `timeout` ms; calls in that time return it without running the method.
+ * The cache is shared by all instances of the class, so one instance can receive another's result. Promises are cached even if they reject.
+ * The decorated method cannot be reassigned and is not enumerable.
+ */
 export function throttle(timeout: number): MethodDecorator;
+/**
+ * Method decorator that caches the method's result for `props.timeout` ms, per argument values unless `props.ignoreArguments` is set.
+ * The cache is shared by all instances of the class, so one instance can receive another's result. Promises are cached even if they reject.
+ * The decorated method cannot be reassigned and is not enumerable.
+ */
 export function throttle(props: Props): MethodDecorator;
 export function throttle(propsOrTimeout: number | Props): MethodDecorator {
   const {

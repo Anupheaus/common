@@ -1,5 +1,6 @@
 import type { AnyFunction } from '../extensions';
 
+/** Creates a minimal synchronous pub/sub: `subscribe` registers callbacks and `invoke` calls them. */
 export function createSubscriber<TFunc extends AnyFunction>() {
   const callbacks = new Set<TFunc>();
 
@@ -20,7 +21,12 @@ export function createSubscriber<TFunc extends AnyFunction>() {
   };
 
   return {
+    /** Registers `callback` and returns a function that removes it. The same function is only registered once, however often it is subscribed. */
     subscribe,
+    /**
+     * Calls the callbacks in subscription order and returns their results (promises are not awaited). A throw stops the rest.
+     * Callbacks subscribed during the call are also called.
+     */
     invoke,
   };
 }

@@ -36,11 +36,23 @@ const levelSettings: LevelSettings[] = [
 
 import { LogLevels, getLevelAsString as getLevelAsStringFromUtils } from './logger-utils';
 
+/** Per-logger settings. A sub-logger inherits its parent's. */
 interface LoggerSettings {
+  /**
+   * Lowest `LogLevels` number written to the console or file; `warn` and above are written anyway. Does not limit listeners or `onLog`.
+   * Ignored on a sub-logger, which always uses its parent's level.
+   */
   minLevel?: number;
+  /** Whether console and file lines start with a timestamp. Default true on Node, false elsewhere. */
   includeTimestamp?: boolean;
+  /** Meta added to every entry of this logger and its sub-loggers; an entry's own meta wins. */
   globalMeta?: AnyObject | undefined;
+  /**
+   * Node only: write entries to this file; only `warn` and above then also go to the console. The file is deleted on this process's first write to it.
+   * Default: the parent's, else env `LOGGING_<NAMES>_FILENAME`.
+   */
   filename?: string;
+  /** Node console colours. Default: the parent's, else true unless env `LOGGING_<NAMES>_USE_COLORS` is 0. */
   useColors?: boolean;
 }
 
@@ -57,13 +69,22 @@ let globalMinLevelOverride: number | undefined;
 
 const registeredListeners = new Set<LoggerListener>();
 
+/**
+ * Levelled logger. Entries go to the console (or a file), to every registered listener and to this instance's `onLog` callbacks.
+ * The default minimum level for console output is `error`, with `warn` and above always written.
+ */
 export class Logger {
+  /** `name` appears in every entry and is part of the env var and `localStorage` keys that set the level. */
   constructor(name: string, settings?: LoggerSettings) {
     this.#name = name;
     this.#settings = settings;
     this.#callbacks = new Set();
   }
 
+  /**
+   * Adds a listener offered every entry of every logger, batched as `settings` says. The returned function stops it receiving more;
+   * entries already waiting are not flushed by it.
+   */
   public static registerListener(settings: LoggerListenerSettings): Unsubscribe {
     const listener = new LoggerListener(settings);
     registeredListeners.add(listener);
@@ -98,65 +119,92 @@ export class Logger {
     return getScopeMeta();
   }
 
-  /** Sets the flight recorder's buffer sizes and redacted meta keys. Applies to scopes opened after the call. */
+  /** Sets the flight recorder's buffer sizes and redacted meta keys. Keys apply from the next entry, `bufferSize` to scopes opened afterwards; the out-of-scope buffers are emptied. */
   public static configureFlightRecorder(settings: FlightRecorderSettings): void {
     configureFlightRecorder(settings);
   }
 
+  /** The built-in sink factories (`useClippedFileLog`, `useGrafanaLoki`, `useNewRelic`). */
   public static get services(): typeof LoggerServices {
     return LoggerServices;
   }
 
+  /** The logger whose `provide` the caller is running inside, or undefined. Node only: throws in the browser. */
   public static getCurrent(): Logger | undefined {
     if (is.browser()) throw new Error('This should not be used in the browser.');
     if (asyncLocalStorage == null) return undefined;
     return asyncLocalStorage.getStore();
   }
 
+  /** The name of a level number; `silly` for a number that is not a level. */
   public static getLevelAsString(level: number): string {
     return getLevelAsStringFromUtils(level);
   }
 
-  /** Sets a global minimum log level override — takes precedence over the default but is overridden by env vars and localStorage. Passing `undefined` clears the override. */
+  /**
+   * Sets a global minimum log level override — takes precedence over the default but is overridden by a logger's own `minLevel`, env vars and localStorage. Passing `undefined` clears the override.
+   * In the browser it only lasts until a logger first reads its level: that writes a per-logger `localStorage` key which then wins.
+   */
   public static setMinLevel(level: number | undefined): void {
     globalMinLevelOverride = level;
   }
 
+  /** The logger this one was created from by `createSubLogger`. */
   protected parent: Logger | undefined;
 
+  /** Callbacks added with `onLog`. */
   #callbacks: Set<(details: LoggerEntry) => void>;
+  /** This logger's own name. */
   #name: string;
+  /** The settings passed in, without anything inherited. */
   #settings?: LoggerSettings;
 
 
+  /** Logs at level 0. A function `message` or `meta` is called only if something takes the entry. */
   public silly(message: LogMessage, meta?: LogMeta): void {
     this.report(LogLevels.silly, message, meta);
   }
 
+  /** Logs at level 1. A function `message` or `meta` is called only if something takes the entry. */
   public trace(message: LogMessage, meta?: LogMeta): void {
     this.report(LogLevels.trace, message, meta);
   }
 
+  /** Logs at level 2. A function `message` or `meta` is called only if something takes the entry. */
   public debug(message: LogMessage, meta?: LogMeta): void {
     this.report(LogLevels.debug, message, meta);
   }
 
+  /** Logs at level 3. A function `message` or `meta` is called only if something takes the entry. */
   public info(message: LogMessage, meta?: LogMeta): void {
     this.report(LogLevels.info, message, meta);
   }
 
+  /** Logs at level 4, written whatever the minimum level, so a function `message` or `meta` is always called. */
   public warn(message: LogMessage, meta?: LogMeta): void {
     this.report(LogLevels.warn, message, meta);
   }
 
+  /** Logs a message at level 5, written whatever the minimum level. */
   public error(message: string, meta?: AnyObject): void;
+  /**
+   * Logs an `Error` at level 5 as `name: message`, adding its `stack` (the `at ` lines only) to the meta.
+   * For an error class from this package, its own properties are added too and win over `meta`.
+   */
   public error(error: Error, meta?: AnyObject): void;
+  /** Implementation of the `error` overloads. */
   public error(messageOrError: string | Error, meta?: AnyObject): void {
     this.report(LogLevels.error, ...this.parseError(messageOrError, meta));
   }
 
+  /** Logs a message at level 6, written whatever the minimum level. */
   public fatal(message: string, meta?: AnyObject): void;
+  /**
+   * Logs an `Error` at level 6 as `name: message`, adding its `stack` (the `at ` lines only) to the meta.
+   * For an error class from this package, its own properties are added too and win over `meta`.
+   */
   public fatal(error: Error, meta?: AnyObject): void;
+  /** Implementation of the `fatal` overloads. */
   public fatal(messageOrError: string | Error, meta?: AnyObject): void {
     this.report(LogLevels.fatal, ...this.parseError(messageOrError, meta));
   }
@@ -166,6 +214,10 @@ export class Logger {
     this.report(LogLevels.always, message, meta);
   }
 
+  /**
+   * Runs `delegate`, logging at `level` when it starts and when it completes or fails, with the time taken. Returns its result and rethrows its error.
+   * Only a real `Promise` is awaited; any other thenable counts as completed on return.
+   */
   public wrap<T>(level: keyof typeof LogLevels, message: string, delegate: () => T): T {
     this.report(LogLevels[level], `${message} started...`);
     const startTime = Date.now();
@@ -189,17 +241,26 @@ export class Logger {
     }
   }
 
+  /**
+   * Calls `delegate` for every entry logged by this instance (not its sub-loggers), whatever the minimum level. Returns the unsubscribe function.
+   * A callback that throws is removed and the failure logged as an error.
+   */
   public onLog(delegate: (details: LoggerEntry) => void): () => void {
     this.#callbacks.add(delegate);
     return () => { this.#callbacks.delete(delegate); };
   }
 
+  /**
+   * A child logger: entries carry both names, and it inherits settings. Its `minLevel` (from `settings` or its own env / `localStorage` key) is ignored:
+   * the parent's level is used.
+   */
   public createSubLogger(name: string, settings?: LoggerSettings): Logger {
     const subLogger = new Logger(name, settings);
     subLogger.parent = this;
     return subLogger;
   }
 
+  /** Runs `delegate` with this logger as the one `useLogger` and `Logger.getCurrent` return, across its awaits. Node only: rejects in the browser. */
   public async provide<T>(delegate: () => T): Promise<T> {
     if (is.browser()) throw new Error('This should not be used in the browser.');
 
@@ -210,8 +271,10 @@ export class Logger {
     return (asyncLocalStorage as AnyObject).run(this, delegate);
   }
 
+  /** This logger's own name. */
   protected get name() { return this.#name; }
 
+  /** Names from the root logger down to this one. */
   protected get allNames() {
     const parentNames = [];
     let parent = this as Logger | undefined;
@@ -219,6 +282,7 @@ export class Logger {
     return parentNames.reverse();
   }
 
+  /** The effective settings, worked out afresh on each read. */
   protected get settings(): InternalLoggerSettings {
     const parentSettings = this.parent?.settings;
     const globalMeta = { ...parentSettings?.globalMeta, ...this.#settings?.globalMeta };
@@ -232,12 +296,17 @@ export class Logger {
     };
   }
 
+  /** The top logger of this one's parent chain. */
   protected get root(): Logger {
     let root = this as Logger;
     while (root.parent != null) root = root.parent;
     return root;
   }
 
+  /**
+   * Records an entry and hands it to the console or file, the listeners and `onLog`. `ignoreLevel` writes it whatever the minimum level.
+   * In the browser every level is written with `console.log`.
+   */
   protected report(level: number, rawMessage: LogMessage, rawMeta?: LogMeta, ignoreLevel = false): void {
     const settings = this.settings;
     const passesLevelCheck = ignoreLevel || level >= settings.minLevel || alwaysLog.includes(level);
@@ -279,6 +348,7 @@ export class Logger {
     this.#invokeCallbacks(recorded);
   }
 
+  /** The trimmed `at ` lines of a stack; empty if there are none, as with stacks in other formats. */
   protected parseErrorStack(stack: string | undefined): string[] {
     if (stack == null) return [];
     return stack.split('\n')
@@ -287,6 +357,7 @@ export class Logger {
       .filter(line => line.startsWith('at '));
   }
 
+  /** Turns the arguments of `error` / `fatal` into a message and meta. */
   protected parseError(messageOrError: string | Error, meta?: AnyObject): [string, AnyObject?] {
     let message = '';
     if (messageOrError instanceof Error) {
@@ -303,6 +374,10 @@ export class Logger {
     return [message, meta];
   }
 
+  /**
+   * First found: the parent's level; `settings.minLevel`; in the browser `localStorage` `LogLevel.<names.joined.by.dots>` then `LogLevel`; on Node env
+   * `LOG_LEVEL_<NAMES>` then `LOG_LEVEL`; `setMinLevel`; else `error`. In the browser, when neither key exists it writes the per-logger key as `error`.
+   */
   protected getMinLevel(): number {
     if (this.parent?.settings.minLevel != null) return this.parent.settings.minLevel;
     if (this.#settings?.minLevel != null) return this.#settings.minLevel;
@@ -340,6 +415,7 @@ export class Logger {
     return defaultMinLevel;
   }
 
+  /** False only when env `LOGGING_<NAMES>_USE_COLORS` is 0. */
   protected getUseColors(): boolean {
     if (is.node() && process && process.env) {
       let name = this.allNames.join('_').replace(/-/g, '_').replace(/\s/g, '_');
@@ -349,6 +425,7 @@ export class Logger {
     return true;
   }
 
+  /** Node only: `settings.filename`, else the parent's, else env `LOGGING_<NAMES>_FILENAME` (backslashes become `/`). */
   protected getFileName(): string | undefined {
     if (!is.node()) return undefined;
     if (this.#settings?.filename != null) return this.#settings.filename;
@@ -366,12 +443,14 @@ export class Logger {
     }
   }
 
+  /** Merges the shared meta under the entry's own, keeping lazy meta lazy. */
   #withGlobalMeta(globalMeta: AnyObject | undefined, meta: LogMeta | undefined): LogMeta | undefined {
     if (globalMeta == null) return meta;
     if (typeof meta === 'function') return () => ({ ...globalMeta, ...meta() });
     return { ...globalMeta, ...meta };
   }
 
+  /** Calls the `onLog` callbacks, removing any that throws. */
   #invokeCallbacks(recorded: RecordedEntry): void {
     if (this.#callbacks.size === 0) return;
     const details = resolveEntry(recorded);
@@ -385,6 +464,7 @@ export class Logger {
     });
   }
 
+  /** The text line for the Node console or a log file. */
   #createNodeMessage(timestamp: DateTime, lvlSettings: LevelSettings, parentNames: string[], message: string, withColours = true): string {
     const parts: string[] = withColours ? ['\x1b[0m'] : [];
     if (this.settings.includeTimestamp) parts.push(`${withColours ? '\x1b[37m\x1b[2m' : ''}[${timestamp.toFormat('dd/MM/yyyy HH:mm:ss:SSS')}]`);
@@ -394,6 +474,7 @@ export class Logger {
     return `${withColours ? '\x1b[0m' : ''}${parts.join(withColours ? '\x1b[0m ' : ' ')}${withColours ? '\x1b[0m' : ''}`;
   }
 
+  /** Meta as indented JSON for the console. Replaces this package's errors inside `meta` with their JSON form, in place. */
   #sanitiseMeta(meta?: AnyObject | undefined) {
     if (meta == null) return;
     const parseMeta = (target: AnyObject | undefined): void => {
@@ -414,6 +495,7 @@ export class Logger {
   }
 }
 
+/** The logger of the surrounding `provide` call. Throws if there is none, and always in the browser. */
 export function useLogger(): Logger {
   const logger = Logger.getCurrent();
   if (logger == null) throw new Error('No logger found in context');

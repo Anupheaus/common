@@ -3,16 +3,25 @@ import type { AnyObject, ConstructorOf } from '../extensions';
 
 const errorTypes = new Map<string, ConstructorOf<Error>>();
 
+/** State held by an `Error`. */
 interface InternalProps {
+  /** An underlying cause. A non-empty string replaces `message`; an object supplies `message`, title (its `name`), `stack` and `code`, overriding those given. */
   error?: unknown;
+  /** Defaults to `'Unexpected Error'`. */
   message: string;
+  /** Short heading. Defaults to `'Unexpected Error'`. */
   title: string;
+  /** Extra data, included when serialised. */
   meta?: AnyObject;
+  /** Included by `toJSON()`; the base class has no getter for it. */
   statusCode?: number;
+  /** A flag for consumers, default false; this library only stores and serialises it. */
   isAsync: boolean;
+  /** Included by `toJSON()`; the base class has no getter for it. */
   code?: unknown;
 }
 
+/** Options for the base `Error`; all optional. */
 interface Props extends Partial<InternalProps> { }
 
 /**
@@ -34,7 +43,13 @@ function rebuildAs(errorType: ConstructorOf<Error>, serialised: unknown): Error 
 // `globalThis`, not `global`: this package runs in browsers too, where `global` does not exist. Bundling
 // from source hid that — a bundler shims the name — but the published build is a strict ES module, where
 // `global` is simply an undefined free variable, so importing this threw on load and took the app with it.
+/** Base class of the library errors. Exported as `Error`, so importing it shadows the built-in. */
 export class Error extends globalThis.Error {
+  /**
+   * Also accepts, at runtime, a native Error (takes its message and name), an existing instance of this class (returned as is) or `toJSON()` output.
+   * Serialised input (directly or as `error`) with a registered `@error` type returns an instance of that type, even from `new Error(...)`.
+   * If `error` is already an instance of this class, that instance is returned and the other props are lost. May modify `props`.
+   */
   constructor(props: Props) {
     super('');
     this.#props = {
@@ -88,28 +103,43 @@ export class Error extends globalThis.Error {
     if (error instanceof Error) return error;
   }
 
+  /** Read-only at runtime: defined as a getter with no setter. */
   declare message: string;
+  /** The name of the constructed class; used as the `@error` type when serialised. */
   declare name: string;
+  /** Message, title and other data. */
   #props: InternalProps;
+  /** Set by `markAsHandled`. */
   #hasBeenHandled: boolean;
 
+  /**
+   * Registers a subclass by class name so serialised errors can be rebuilt as it; a later class with the same name replaces it.
+   * Rebuilding does not run the subclass constructor, so state it sets there is not restored.
+   */
   public static register<T extends ConstructorOf<Error>>(errorType: T): void {
     errorTypes.set(errorType.name, errorType);
   }
 
+  /** Whether `value` is a plain object with an `@error` key, i.e. serialised error output. A live instance is not. */
   public static isErrorObject(value: unknown): value is ReturnType<InstanceType<typeof Error>['toJSON']> {
     return is.plainObject(value) && Reflect.has(value, '@error');
   }
 
+  /** Short heading for the error. */
   public get title() { return this.#props.title; }
+  /** Whether `markAsHandled` has been called. Not restored when an error is rebuilt from serialised form. */
   public get hasBeenHandled() { return this.#hasBeenHandled; }
+  /** Extra data, or undefined. */
   public get meta() { return this.#props.meta; }
+  /** A flag for consumers; true for `ApiError` and its subclasses. */
   public get isAsync() { return this.#props.isAsync; }
 
+  /** Sets `hasBeenHandled`. This library does not itself skip handled errors. */
   public markAsHandled(): void {
     this.#hasBeenHandled = true;
   }
 
+  /** Plain serialisable form, tagged with `@error`. Omits `stack` and the underlying `error`. */
   public toJSON() {
     return {
       '@error': this.name,

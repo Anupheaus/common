@@ -16,9 +16,12 @@ export default defineConfig({
   // ignoreDeprecations silences the TS6 baseUrl warning that tsup injects into
   // its DTS worker (it defaults baseUrl to "." when the tsconfig omits it).
   dts: { compilerOptions: { skipLibCheck: true, ignoreDeprecations: '6.0', types: ['node'], module: 'ESNext', moduleResolution: 'node' } },
-  sourcemap: true,
+  // A source map would publish the full source of every file inside it (`sourcesContent`).
+  sourcemap: false,
   clean: true,
   treeshake: true,
+  // The bundler renames classes that refer to themselves (`Error` became `_Error`), and errors serialise by class name.
+  keepNames: true,
   splitting: false,
   external: [BARE_SPECIFIER],
   target: 'es2020',

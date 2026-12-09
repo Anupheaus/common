@@ -4,7 +4,9 @@ import { getLevelAsString } from './logger-utils';
 
 const defaultClippedFileMaxBytes = 200 * 1024 * 1024;
 
+/** Options of `useClippedFileLog`. */
 export interface ClippedFileLogOptions {
+  /** Size the file is cut back to after a write, keeping the newest whole lines. Default 200 MiB. */
   maxBytes?: number;
 }
 
@@ -29,6 +31,10 @@ async function clipFileToMaxBytes(filePath: string, maxBytes: number): Promise<v
   await fs.writeFile(filePath, content.subarray(start));
 }
 
+/**
+ * A sink that pushes entries to Grafana Loki, labelled `app: vision`, `env: dev` (fixed).
+ * The credentials are put in the URL, which the standard `fetch` refuses: with it nothing is sent, and each batch only logs a `console.warn`. Never rejects.
+ */
 function useGrafanaLoki(userName: string, password: string, server: string = 'logs-prod-012.grafana.net') {
   const url = `https://${userName}:${password}@${server}/loki/api/v1/push`;
   return async (entries: LoggerEntry[]) => {
@@ -64,10 +70,16 @@ function useGrafanaLoki(userName: string, password: string, server: string = 'lo
 
 /** Labels a sink puts on every entry, so production and development logs are told apart. */
 export interface LogLabels {
+  /** Sent as the `app` attribute. */
   app: string;
+  /** Sent as the `env` attribute. */
   env: string;
 }
 
+/**
+ * A sink that posts entries to New Relic's log API, grouped by level. `server` defaults to the EU endpoint and `labels` to `vision` / `dev`.
+ * No retry: a failed batch is dropped with a `console.warn`. Never rejects.
+ */
 function useNewRelic(apiKey: string, server: string = 'log-api.eu.newrelic.com', labels: LogLabels = { app: 'vision', env: 'dev' }) {
   const url = `https://${server}/log/v1`;
   return async (entries: LoggerEntry[]) => {
@@ -107,6 +119,10 @@ function useNewRelic(apiKey: string, server: string = 'log-api.eu.newrelic.com',
   };
 }
 
+/**
+ * A Node-only sink that appends one line per entry to `filePath`, creating its directory, then drops the oldest lines beyond `maxBytes`.
+ * Writes from one sink are serialised. File system failures are reported with `console.warn`.
+ */
 function useClippedFileLog(filePath: string, options: ClippedFileLogOptions = {}) {
   const maxBytes = options.maxBytes ?? defaultClippedFileMaxBytes;
   let writeChain = Promise.resolve();
@@ -135,10 +151,15 @@ function useClippedFileLog(filePath: string, options: ClippedFileLogOptions = {}
   };
 }
 
+/** A sink that takes a batch of entries; usable as a listener's `onTrigger`. */
 export type LoggerService = (entries: LoggerEntry[]) => Promise<void>;
 
+/** The built-in sink factories, also reached as `Logger.services`. `useAxiom` is not here: it is in `@anupheaus/common/node`. */
 export const LoggerServices = {
+  /** Node-only sink appending to a local file, clipped to `maxBytes`. */
   useClippedFileLog,
+  /** Grafana Loki sink. Sends nothing with the standard `fetch`, which refuses the credentials it puts in the URL. */
   useGrafanaLoki,
+  /** New Relic sink, labelled `vision` / `dev` unless `labels` is given. */
   useNewRelic,
 };

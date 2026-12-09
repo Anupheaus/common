@@ -4,11 +4,17 @@ import type { RecordedEntry, ScopeBuffer } from './logger-flight-recorder';
 import { resolveEntry } from './logger-flight-recorder';
 import { LogLevels } from './logger-utils';
 
+/** One log entry as listeners, sinks and `onLog` callbacks receive it. */
 export interface LoggerEntry {
+  /** When it was logged, in local time. */
   timestamp: DateTime;
+  /** A `LogLevels` number. */
   level: number;
+  /** Logger names, root first. */
   names: string[];
+  /** The built message (a lazy message has been called). */
   message: string;
+  /** Scope meta, logger global meta and the entry's own meta merged (the last wins), with secret keys redacted. */
   meta?: AnyObject;
   /** The logging scope (request, socket action, job) the entry was logged in; the same on a trail and its error. */
   scopeId?: string;
@@ -18,7 +24,9 @@ export interface LoggerEntry {
 
 /** What a listener's `minLevel` function is told about the entry it decides for. */
 export interface LoggerLevelContext {
+  /** The `LogLevels` number of the entry being decided. */
   level: number;
+  /** Logger names, root first. */
   names: string[];
   /** The logging scope the entry was logged in, if any. */
   scopeId?: string;
@@ -31,11 +39,22 @@ export interface LoggerLevelContext {
  */
 export type LoggerListenerMinLevel = (entry: LoggerLevelContext) => number;
 
+/**
+ * Settings of a listener registered with `Logger.registerListener`.
+ * Set `sendInterval` or `maxEntries`: with neither, entries pile up in memory and `onTrigger` is never called.
+ */
 export interface LoggerListenerSettings {
+  /**
+   * Sends the batch this long after the latest entry, or on the first entry once this long has passed since the last send. `minutes` and `seconds` are added; zero means no timer.
+   * Once started, the timer keeps rescheduling itself, even with nothing to send and after unsubscribing.
+   */
   sendInterval?: {
+    /** Added to `seconds`. Default 0. */
     minutes?: number;
+    /** Added to `minutes`. Default 0. */
     seconds?: number;
   };
+  /** Sends as soon as this many entries are waiting. Default 0: no size limit. */
   maxEntries?: number;
   /**
    * The lowest level delivered as it happens. Default 0: every entry. Entries below it are held in their scope's flight
@@ -47,6 +66,7 @@ export interface LoggerListenerSettings {
   flushLevel?: number;
   /** At most one flush per scope in this time (storm guard). Default 10,000. */
   flushIntervalMs?: number;
+  /** Receives each batch, never empty. A returned promise is not awaited, and a synchronous throw comes out of the logging call that triggered the send. */
   onTrigger(entries: LoggerEntry[]): void;
 }
 

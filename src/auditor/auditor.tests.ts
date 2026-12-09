@@ -411,5 +411,68 @@ describe('auditor', () => {
     expect(auditor.createRecordFrom(audit)).to.be.deep.equal({ id: '1', name: 'c' });
   });
 
-});
+  describe('history is not altered by rebuilding or by later changes to objects', () => {
+    interface Item { id: string; name: string; address?: { city: string }; tags?: { label: string }[]; }
+    const makeItem = (overrides: Partial<Item> = {}): Item => ({ id: '1', name: 'a', address: { city: 'x' }, ...overrides });
+    // A stored audit has no cached record, so rebuilding it replays the history.
+    const store = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
+    const histories: [string, () => AuditOf<Item>][] = [
+      ['updates after creation', () => auditor.updateAuditWith(makeItem({ name: 'b', address: { city: 'y' } }), auditor.createAuditFrom(makeItem(), 'u'), 'u')],
+      ['updates to an added object', () => {
+        const created = auditor.createAuditFrom<Item>({ id: '1', name: 'a' }, 'u');
+        const added = auditor.updateAuditWith(makeItem({ address: { city: 'x' } }), created, 'u');
+        return auditor.updateAuditWith(makeItem({ address: { city: 'y' } }), added, 'u');
+      }],
+      ['updates after a restore', () => {
+        const deleted = auditor.delete(auditor.createAuditFrom(makeItem(), 'u'), 'u');
+        const restored = auditor.updateAuditWith(makeItem(), deleted, 'u');
+        return auditor.updateAuditWith(makeItem({ address: { city: 'y' } }), restored, 'u');
+      }],
+    ];
+
+    histories.forEach(([description, createHistory]) => {
+      it(`rebuilding leaves the history unchanged: ${description}`, () => {
+        const audit = store(createHistory());
+        const expected = store(audit);
+        auditor.createRecordFrom(audit);
+        expect(audit).to.be.deep.equal(expected);
+      });
+    });
+
+    it('rebuilds the original record after the latest one has been rebuilt', () => {
+      const audit = store(auditor.updateAuditWith(makeItem({ name: 'b' }), auditor.createAuditFrom(makeItem(), 'u'), 'u'));
+      // Entries made in the same millisecond cannot be told apart by timestamp.
+      audit.history[1].timestamp = audit.history[0].timestamp + 1;
+      auditor.createRecordFrom(audit);
+      expect(auditor.createRecordFrom(audit, audit.history[0].timestamp)).to.be.deep.equal(makeItem());
+    });
+
+    it('keeps the history when an object added by an update is changed afterwards', () => {
+      const created = auditor.createAuditFrom(makeItem(), 'u');
+      const next = makeItem({ tags: [{ label: 'first' }] });
+      const audit = auditor.updateAuditWith(next, created, 'u');
+      const expected = store(audit);
+      next.tags![0].label = 'changed';
+      expect(store(audit)).to.be.deep.equal(expected);
+    });
+
+    it('keeps the history when a record used to restore a deleted audit is changed afterwards', () => {
+      const deleted = auditor.delete(auditor.createAuditFrom(makeItem(), 'u'), 'u');
+      const next = makeItem();
+      const audit = auditor.updateAuditWith(next, deleted, 'u');
+      const expected = store(audit);
+      next.address!.city = 'changed';
+      expect(store(audit)).to.be.deep.equal(expected);
+    });
+
+    it('keeps the history when the record returned by restoreTo is changed', () => {
+      const created = auditor.createAuditFrom(makeItem(), 'u');
+      const { record, audit } = auditor.restoreTo(created, created.history[0].timestamp, 'u');
+      const expected = store(audit);
+      record!.address!.city = 'changed';
+      expect(store(audit)).to.be.deep.equal(expected);
+    });
+  });
+
+});

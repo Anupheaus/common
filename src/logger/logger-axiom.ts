@@ -12,9 +12,11 @@ const DEFAULT_MAX_QUEUE_ENTRIES = 10_000;
 /** Entries per request. Axiom accepts far more; this keeps one request small enough to retry cheaply. */
 const MAX_BATCH_ENTRIES = 1_000;
 
+/** Options of `useAxiom`. */
 export interface AxiomLogOptions {
   /** An ingest-only API token for the dataset. */
   token: string;
+  /** The dataset to ingest into. */
   dataset: string;
   /** Labels every event, e.g. `vision` or `vision-controller`. */
   app: string;

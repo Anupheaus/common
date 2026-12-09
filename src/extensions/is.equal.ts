@@ -3,7 +3,9 @@ import type { EqualityComparator } from 'fast-equals';
 import { DateTime } from 'luxon';
 import { sameInstant } from './datetime';
 
+/** Options for `is.deepEqual` and `is.shallowEqual`. */
 export interface IsEqualOptions {
+  /** Treat a property holding `undefined` as absent. Defaults to true. Not passed down into React element or fiber node props. */
   ignoreUndefined?: boolean;
 }
 

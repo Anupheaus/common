@@ -4,53 +4,61 @@ Shared value types for data APIs, geometry, sorting, arrays, and dates — used 
 
 ## Overview
 
-This module re-exports five sub-modules of pure TypeScript types and constants. There is no runtime logic here beyond the filter operator constant definitions in `data/`. These types are intended to be the shared vocabulary between consumers of this library (e.g. `react-ui`, `socket-api`, `mxdb`) so that request/response shapes, filter operators, and geometry values are consistent.
+Five sub-modules (`data/`, `sort/`, `array/`, `geometry/`, `date/`), all exported from the package root. Most are plain types, but several have runtime logic in a companion namespace of the same name (`DataRequest`, `DataFilters`, `DataSorts`, `DateRange`, …). The doc comments give the detail.
 
 ## Contents
 
 ### Data API types (`data/`)
 Types for querying and paging collections.
-- `DataRequest<T>` — `{ filters?, sorts?, pagination? }` — the standard query envelope sent to data sources.
-- `DataResponse<T>` — `{ data: T[]; total: number; limit?; offset? }` — the standard response envelope.
-- `DataFilters<T>` — Per-field filter map using MongoDB-style operators.
-- `DataFilterOperators` — Constant map of operator id → label (e.g. `$eq` → `'is equal to'`).
-- `DataFilterOperator` — Type of a filter operator id; has sub-namespaces `singleValueKeys`, `multiValueKeys`, `booleanKeys`, `arrayValueSingleKeys`, `arrayValueMultiKeys`, `allKeys`.
-- `DataSorts<T>` — Per-field sort directions.
+- `DataRequest<T>` — `{ filters?, sorts?, pagination? }` — the query envelope sent to data sources. `DataRequest.isEmpty(request)` returns true if it has no effective filters, sorts, or pagination.
+- `DataResponse<T>` — `{ data: T[]; total: number; limit?; offset? }` — the response envelope.
 - `DataPagination` — `{ limit: number; offset?: number }`.
-- `DataRequest.isEmpty(request)` — Returns true if the request has no effective filters, sorts, or pagination.
+- `DataFilters<T>` — MongoDB-style query: per field a value or an operator object (nested objects filter sub-fields), or `$or` / `$and` lists. `DataFilters.parse(filters, { leaf, fork })` walks it to build another query form.
+- `DataFilterOperators` — Array of `{ id, text, acceptableTypes }` (e.g. `$eq` / `'is equal to'`), for filter UIs.
+- `DataFilterOperator` — Union of those ids. Its namespace holds the key lists `singleValueKeys`, `multiValueKeys`, `booleanKeys`, `arrayValueSingleKeys`, `arrayValueMultiKeys`, `allKeys`.
+- `DataFilterValueTypes` — The value kinds named in `acceptableTypes`.
+- `DataSorts<T>` — A field name, or a list whose entries are a field name or `[field, 'asc' | 'desc']` (`DataSort<T>`, `StrictDataSort<T>`, `DataSortDirection`). A bare field means ascending. `DataSorts.toArray` normalises; `DataSorts.applyTo` sorts records.
+- `DataSortDirections` — `toCSSClass`, `moveToNextState` (`asc` → `desc` → `undefined`).
 
 ### Sort types (`sort/`)
-- `SortDirection` — `'asc' | 'desc'`
-- `Sort` — `{ field: string; direction: SortDirection }`
+- `SortDirections` — Numeric enum: `None` (0), `Ascending` (1), `Descending` (2), with `toCSSClass`, `toShortName`, `nextDirectionAfter`. Used by `array.orderBy`; data requests use the string `DataSortDirection` instead.
 
 ### Array operation types (`array/`)
-Types used by `ArrayModifications` and related utilities.
-- `ArrayDiff<T>` — Describes added/updated/removed items between two arrays.
-- `MergeOptions<T>` — Options for merging two arrays (key selector, conflict resolution).
-- `OrderByConfig<T>` — Column-level sort specification for `orderBy` operations.
-- `SyncOptions<T>` — Options for syncing a target array to a source.
-- `MapDelegate<T, R>` — A function mapping array items to a result type.
+Types used by the array prototype extensions (see [`../extensions/AGENTS.md`](../extensions/AGENTS.md)).
+- `MapDelegate<T, V>` — `(item, index) => V`. `SimpleMapDelegate<T, V>` — `(item) => V`. `GroupingDelegate<T, K>` — `(item, index, keys) => K`, for `groupBy`.
+- `ArrayOrderByConfig<T>` — `{ delegate, direction? }`, one sort level for `orderBy`.
+- `IArrayDiff<T, P>` — Result of `diff`: `{ added: P[]; removed: T[]; matched: IMatchedArrayDiffItem<T, P>[] }`, each match being `{ sourceItem, targetItem }`.
+- `ISyncWithOptions<T, P>` — `matchBy`, `updateMatched`, `updateUnmatched`, `createBy`.
+- `IMergeWithOptions<T, P>` — Extends it with `removeUnmatched`, `addNew`, `matchOrder`; accepted by `mergeWith` and `syncWith`.
+- `MergeWithUpdateOperations` — Ready-made `updateMatched` delegates: `KeepSource`, `KeepTarget`, `UseTargetIfDifferent`, `Merge`.
 
 ### Geometry types (`geometry/`)
-- `Coordinates` — `{ x: number; y: number }`
-- `Location` — `{ lat: number; lng: number }`
-- `Dimensions` — `{ width: number; height: number }`
-- `Size` — alias for `Dimensions`
-- `Geometry` — combines coordinates and dimensions
+- `Coordinates` — `{ x; y }`
+- `Location` — `{ top; left }` (a position on screen or page, not a geographic one)
+- `Size` — `{ width; height }`
+- `Dimensions` — `Location` and `Size`: `{ top; left; width; height }`
+- `Geometry` — `Coordinates` and `Size`: `{ x; y; width; height }`
 
 ### Date and time types (`date/`)
-- `DateRange` — `{ from: Date; to: Date }`
-- `TimeRange` — `{ from: string; to: string }` (HH:MM strings)
-- `Time` — `string` branded type for HH:MM values
+- `Time` — `{ hours: number; minutes: number }`
+- `DateRange` — `{ from; to }`, both Luxon `DateTime`s. Its namespace has `compare`, `filterTo`, `merge`, `sort`, `findOverlaps`, `findGaps`, `isWithin`.
 
 ## Decision rationale
 
-The filter operators use MongoDB-style `$`-prefixed keys (`$eq`, `$gt`, etc.) because the primary data backend (`mxdb`) is MongoDB-based. Using the same operator vocabulary across the stack avoids a translation layer.
+The filter operators use MongoDB-style `$`-prefixed keys (`$eq`, `$gt`, etc.) to stay close to a MongoDB back end. They are not all MongoDB operators: `$ni`, `$like`, `$beginsWith` and `$endsWith` need translating.
 
 `DataRequest.isEmpty` is a namespace function (not a standalone export) to keep it colocated with the type it operates on, following the TypeScript namespace-as-companion pattern.
 
 ## Ambiguities and gotchas
 
-- **`DataFilterOperator` vs `DataFilterOperators`**: the type (`DataFilterOperator`) is the id string union; the constant (`DataFilterOperators`) is the full operator list with labels and metadata. Don't confuse them.
-- **`$elemMatch` is in `arrayValueSingleKeys` but not in `allKeys`**: `allKeys` covers filter keys for scalar fields; `$elemMatch` is for array-valued fields and must be handled separately.
-- **`Time` is a branded string**: it is `string` at runtime but typed distinctly so that HH:MM strings are not accidentally assigned from arbitrary strings.
+- **`DataFilterOperator` vs `DataFilterOperators`**: the type (`DataFilterOperator`) is the id string union; the constant (`DataFilterOperators`) is the operator list with labels and metadata. Don't confuse them.
+- **`$elemMatch` and `$size` are not in `allKeys` or `DataFilterOperators`**: `DataFilters.parse` treats them as field names in the path.
+- **`DataFilters.parse` only understands `$or`**: `$and` comes out as an `$in` condition on a field called `$and`, and a bare `RegExp` value produces nothing (use `{ $regex }`).
+- **`DataRequest.isEmpty` can report true for a real query**: a `sorts` given as a single string is not counted, and `{ field: { $eq: null } }` counts as empty.
+- **`DataSorts.applyTo` makes the LAST sort the primary one**: `records.orderBy(sorts)` gives the first one priority.
+- **`orderBy` ignores a config entry with no `direction`**, although it is typed optional. `SortDirections.None` sorts ascending.
+- **`syncWith` can miss a removal**: if the only change is removed items, it returns the original array with them still in it (as can `mergeWith` with `matchOrder`). `syncWith` always sets `removeUnmatched` and `matchOrder`, and `updateUnmatched` is not called when `matchOrder` is on.
+- **`MergeWithUpdateOperations.Merge` mutates the source item**, so no change is detected and the same array is returned. `UseTargetIfDifferent` gives the same result as `KeepTarget`.
+- **`DateRange.merge` mutates the range objects passed in** (so can `findOverlaps` and `findGaps`) and can leave overlapping results; pass copies, sorted by `from`.
+- **`DateRange.findOverlaps` means covered by every range**, not by any two. `findGaps(range, ranges)` can return gaps outside `range` if some `ranges` lie wholly outside it.
+- **`Location` shares its name with the DOM `Location`**: without the import, TypeScript silently uses the DOM type.

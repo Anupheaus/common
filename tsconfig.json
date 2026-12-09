@@ -4,7 +4,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "experimentalDecorators": true,
-    "removeComments": true,
+    "removeComments": false,
     "noEmit": true,
     "module": "ESNext",
     "resolveJsonModule": true,

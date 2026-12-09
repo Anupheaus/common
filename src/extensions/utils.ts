@@ -1,5 +1,6 @@
 import objectHash from 'object-hash';
 
+/** `object-hash` of `target` (SHA-1 hex by default, `ignoreUnknown` on); `''` for null or undefined. */
 export function computeHash(target: object | string, options?: objectHash.NormalOption): string {
   if (target == null) { return ''; }
   return objectHash(target, {

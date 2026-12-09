@@ -16,10 +16,15 @@ type RemoveNull<T> = Exclude<T, null | undefined>;
 
 type FlattenedArray<Arr> = Arr extends unknown[] ? (Arr extends unknown[][] ? FlattenedArray<Arr[number]> : Arr) : Arr[];
 
+/** Options for `array.merge`. */
 interface MergeOptions<T, R, V> {
+  /** Whether the two items are a pair. */
   matchBy(firstItem: T, secondItem: R): boolean;
+  /** Result for a matched pair. Default is the tuple of both. */
   mapMatchedTo?(firstItem: T, secondItem: R, firstItemIndex: number, secondItemIndex: number): V;
+  /** Result for an item only in the first array. Returning `undefined` adds `undefined`; it does not omit the item. */
   mapUnmatchedLeftTo?(firstItem: T, firstItemIndex: number): V | undefined;
+  /** Result for an item only in the second array. Returning `undefined` adds `undefined`; it does not omit the item. */
   mapUnmatchedRightTo?(secondItem: R): V | undefined;
 }
 
@@ -56,6 +61,7 @@ function performUpsert<T>(target: T[], foundIndex: number, found: UpdateDelegate
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const emptyArray: any[] = [];
 
+/** Methods added to every array (`Array.prototype`) when the package is imported. */
 export class ArrayExtensions<T> {
 
   /**
@@ -71,6 +77,7 @@ export class ArrayExtensions<T> {
     return result;
   }
 
+  /** Returns a new array with all nested arrays flattened, to any depth. */
   public flatten(): FlattenedArray<T>;
   public flatten(this: T[]): FlattenedArray<T> {
     const result: T[] = [];
@@ -85,6 +92,7 @@ export class ArrayExtensions<T> {
     return result as FlattenedArray<T>;
   }
 
+  /** Groups items by the key the delegate returns (compared as `Map` keys). The delegate also receives the keys created so far. */
   public groupBy<K>(groupingDelegate: GroupingDelegate<T, K>): Map<K, T[]>;
   public groupBy<K>(this: T[], groupingDelegate: GroupingDelegate<T, K>): Map<K, T[]> {
     const groups = new Map<K, T[]>();
@@ -97,8 +105,11 @@ export class ArrayExtensions<T> {
     return groups;
   }
 
+  /** Returns a new array of the items that are `instanceof` the given constructor. */
   public ofType<V>(type: TypeOf<V>): V[];
+  /** Returns a new array of the items whose `typeof` is `'string'`. */
   public ofType(type: 'string'): string[];
+  /** Returns a new array of the items whose `typeof` is `'number'` (includes `NaN`). */
   public ofType(type: 'number'): number[];
   public ofType<V>(this: T[], type: TypeOf<V> | 'string' | 'number'): V[] {
     if (typeof (type) === 'string') {
@@ -108,12 +119,15 @@ export class ArrayExtensions<T> {
     }
   }
 
+  /** Type cast only: returns this same array, with no checking or conversion. */
   public cast<V>(): V[];
   public cast<V>(this: T[]): V[] {
     return this as unknown as V[];
   }
 
+  /** Returns the only item, or undefined if the array is empty. Throws if there is more than one item. */
   public single(): T | undefined;
+  /** Returns the only item passing the filter, or undefined if none does. Throws if more than one does. */
   public single(filter: FilterDelegate<T>): T | undefined;
   public single(this: T[], filter?: FilterDelegate<T>): T | undefined {
     const result = filter ? this.filter(filter) : this;
@@ -122,7 +136,9 @@ export class ArrayExtensions<T> {
     return undefined; // needs to be undefined so that when spread, a default can be set instead if required
   }
 
+  /** Returns the first item, or undefined if the array is empty. */
   public first(): T | undefined;
+  /** Returns the first item passing the filter, or undefined. */
   public first(filter: FilterDelegate<T>): T | undefined;
   public first(this: T[], filter?: FilterDelegate<T>): T | undefined {
     if (this.length === 0) { return; }
@@ -130,7 +146,9 @@ export class ArrayExtensions<T> {
     return this.find(filter);
   }
 
+  /** Returns the last item, or undefined if the array is empty. */
   public last(): T | undefined;
+  /** Returns the last item passing the filter, or undefined. The index passed to the filter counts from the end. */
   public last(filter: FilterDelegate<T>): T | undefined;
   public last(this: T[], filter?: FilterDelegate<T>): T | undefined {
     if (this.length === 0) { return undefined as unknown as T; }
@@ -138,12 +156,15 @@ export class ArrayExtensions<T> {
     return this.slice().reverse().find(filter);
   }
 
+  /** Returns a shallow copy. */
   public clone(): T[];
   public clone(this: T[]): T[] {
     return this.slice();
   }
 
+  /** Returns a new array of the items whose `id` matches the `id` of any given record, in this array's order. */
   public filterByIds<R extends T & Record>(values: R[]): T[];
+  /** Returns a new array of the items whose `id` is in `ids`, in this array's order. */
   public filterByIds(ids: string[]): T[];
   public filterByIds<R extends T & Record>(this: R[], valuesOrIds: R[] | string[]): T[] {
     const ids = valuesOrIds.map(v => typeof (v) === 'string' ? v : v.id).distinct();
@@ -151,11 +172,13 @@ export class ArrayExtensions<T> {
     return this.filter(item => idSet.has(item.id));
   }
 
+  /** Returns a new array of the items where `item[field] === value`. */
   public filterBy<K extends keyof T>(field: K, value: T[K]): T[];
   public filterBy<K extends keyof T>(this: T[], field: K, value: T[K]): T[] {
     return this.filter(item => item[field] === value);
   }
 
+  /** Returns a copy without any occurrence of `item` (by reference), or this same array if it is not present. */
   public remove(item: T): T[];
   public remove(this: T[], item: T): T[] {
     let index = this.indexOf(item);
@@ -168,12 +191,14 @@ export class ArrayExtensions<T> {
     return clone;
   }
 
+  /** Returns a new array without the given items (by reference). Always a copy, even if nothing was removed. */
   public removeMany(items: T[]): T[];
   public removeMany(this: T[], items: T[]): T[] {
     const itemsSet = new Set(items);
     return this.filter(item => !itemsSet.has(item));
   }
 
+  /** Returns a copy without the item at `index`. A negative index counts from the end. */
   public removeAt(index: number): T[];
   public removeAt(this: T[], index: number): T[] {
     const clone = this.slice();
@@ -181,6 +206,10 @@ export class ArrayExtensions<T> {
     return clone;
   }
 
+  /**
+   * Returns a copy without the items passing the filter, or this same array if none does. The filter runs from last item to first.
+   * Throws `ArgumentInvalidError` if `filter` is not a function.
+   */
   public removeByFilter(filter: FilterDelegate<T>): T[];
   public removeByFilter(this: T[], filter: FilterDelegate<T>): T[] {
     if (typeof (filter) !== 'function') { throw new ArgumentInvalidError('filter'); }
@@ -190,28 +219,37 @@ export class ArrayExtensions<T> {
     return hasRemovedItem ? clone : this;
   }
 
+  /** Returns a copy without the records with this `id`, or this same array if there are none. */
   public removeById(id: string): T[];
   public removeById(this: T[], id: string): T[] {
     return this.removeByFilter(item => isRecord(item) && item.id === id);
   }
 
+  /** Index of the first record with this `id`, or -1. */
   public indexOfId(id: string): number;
   public indexOfId(this: T[], id: string): number {
     return this.findIndex(item => isRecord(item) && item.id === id);
   }
 
+  /** First record with this `id`, or undefined. */
   public findById(id: string): T | undefined;
   public findById(this: T[], id: string): T | undefined {
     return this.find(item => isRecord(item) && item.id === id);
   }
 
+  /**
+   * Returns a new array with the item matched by `id` (or by reference if it has no `id`) replaced, not merged; appended if there is no match.
+   * Returns this same array if the replacement is shallow equal to the existing item.
+   */
   public upsert(item: Upsertable<T>): T[];
+  /** As `upsert(item)`, but places the item at `index`, moving it there if it already exists elsewhere. */
   public upsert(item: Upsertable<T>, index: number): T[];
   public upsert(this: T[], item: Upsertable<T>, index?: number): T[] {
     const foundIndex = isRecord(item) ? this.indexOfId(item.id) : this.indexOf(item as T);
     return performUpsert(this, foundIndex, () => item as DeepPartial<T>, () => item as T, index, false);
   }
 
+  /** `upsert`s each item in turn. With `newIndex`, the items are placed at consecutive indexes starting there. Does not modify this array. */
   public upsertMany(this: T[], items: Upsertable<T>[], newIndex?: number): T[] {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     let self = this;
@@ -219,6 +257,7 @@ export class ArrayExtensions<T> {
     return self;
   }
 
+  /** Deep-merges `update(item, index)` into a copy of every item passing the filter. If none passes, appends `update(undefined, length)`. Always returns a new array. */
   public upsertWhere(filter: FilterDelegate<T>, update: UpdateDelegate<T | undefined>): T[];
   public upsertWhere(this: T[], filter: FilterDelegate<T>, update: UpdateDelegate<T | undefined>): T[] {
     let hasUpserted = false;
@@ -230,14 +269,21 @@ export class ArrayExtensions<T> {
     return hasUpserted ? array : array.concat(update(undefined, array.length) as T);
   }
 
+  /** Replaces the item matched by `id` (or by reference) without merging, or appends it. Returns this same array if shallow equal. */
   public repsert(item: T): T[];
+  /** Replaces the first item passing `delegate` with `item`, or appends `item` if none does. */
   public repsert(item: T, delegate: FilterDelegate<T>): T[];
   public repsert(this: T[], item: T, delegate?: FilterDelegate<T>): T[] {
     const foundIndex = delegate != null ? this.findIndex(delegate) : isRecord(item) ? this.indexOfId(item.id) : this.indexOf(item as T);
     return performUpsert(this, foundIndex, () => item as DeepPartial<T>, () => item as T, undefined, false);
   }
 
+  /** Returns a copy with the record of the same `id` replaced. Returns this same array if there is no match, or if `item` has no `id`. */
   public replace(item: T): T[];
+  /**
+   * For a record: replaces the item with the same `id` and moves it to `index` (this same array if no match).
+   * Otherwise: replaces the item at `index`. An index past the end appends; a negative index of -1 or less returns this same array.
+   */
   public replace(item: T, index: number): T[];
   public replace(this: T[], item: T, index?: number): T[] {
     const foundIndex = isRecord(item) ? this.indexOfId(item.id) : typeof (index) === 'number' ? Math.max(index, -1) : -1;
@@ -245,7 +291,9 @@ export class ArrayExtensions<T> {
     return performUpsert(this, foundIndex, () => item as DeepPartial<T>, undefined, index, false);
   }
 
+  /** `replace`s each record by `id`; items with no match (or no `id`) are ignored. */
   public replaceMany(items: T[]): T[];
+  /** Calls `replace(item, index + n)` for the nth item. See `replace(item, index)`. */
   public replaceMany(items: T[], index: number): T[];
   public replaceMany(this: T[], items: T[], index?: number): T[] {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
@@ -254,7 +302,12 @@ export class ArrayExtensions<T> {
     return self;
   }
 
+  /**
+   * Deep-merges `item` into a copy of the record with the same `id`. Returns this same array if there is no match or the result is shallow equal
+   * (a record with nested objects counts as changed even if their values did not).
+   */
   public update(item: UpdatableRecord<T & Record>): T[];
+  /** Deep-merges `update(item, index)` into every item passing the filter (primitives are replaced). Returns this same array if none passes. */
   public update(filter: FilterDelegate<T>, update: UpdateDelegate<T>): T[];
   public update(this: T[], filterOrItem: FilterDelegate<T> | UpdatableRecord<T & Record>, update?: UpdateDelegate<T>): T[] {
     if (typeof (filterOrItem) === 'function') {
@@ -278,8 +331,11 @@ export class ArrayExtensions<T> {
     return this;
   }
 
+  /** Returns a copy with `item` inserted BEFORE the last item (default index is `length - 1`), not appended. An array argument is spread. */
   public insert(item: T): T[];
+  /** Returns a copy with `item` inserted at `index`. */
   public insert(item: T, index: number): T[];
+  /** Returns a copy with `items` inserted at `index`. */
   public insert(items: T[], index: number): T[];
   public insert(this: T[], itemOrItems: T | T[], index?: number): T[] {
     const items = itemOrItems instanceof Array ? itemOrItems : [itemOrItems];
@@ -289,6 +345,7 @@ export class ArrayExtensions<T> {
     return result;
   }
 
+  /** Splits into new arrays of at most `size` items. `size` must be positive: 0 loops until memory runs out. */
   public chunk(size: number): T[][];
   public chunk(this: T[], size: number): T[][] {
     const totalBlocks = Math.ceil(this.length / size);
@@ -297,11 +354,13 @@ export class ArrayExtensions<T> {
     return results;
   }
 
+  /** Empties this array in place. */
   public clear(): void;
   public clear(this: T[]): void {
     this.length = 0;
   }
 
+  /** Returns a copy with the item at `from` moved to `to`. A `from` past the end inserts `undefined`. */
   public move(from: number, to: number): T[];
   public move(this: T[], from: number, to: number): T[] {
     const clone = this.slice();
@@ -310,9 +369,16 @@ export class ArrayExtensions<T> {
     return clone;
   }
 
+  /**
+   * Returns a sorted copy using property names or `[name, 'asc' | 'desc']` pairs, in priority order. A single name sorts ascending.
+   * Returns this same array if `sorts` is empty.
+   */
   public orderBy(sorts: DataSorts<T extends AnyObject ? T : never>): T[];
+  /** Returns a copy sorted ascending by the delegate's value, compared with `<` and `>`. */
   public orderBy<R>(sorterDelegate: SimpleMapDelegate<T, R>): T[];
+  /** Returns a copy sorted by the delegate's value. Only `Descending` reverses the order; `None` sorts ascending. */
   public orderBy<R>(sorterDelegate: SimpleMapDelegate<T, R>, direction: SortDirections): T[];
+  /** Returns a copy sorted by each config in priority order. A config without a `direction` is ignored entirely. */
   public orderBy(config: ArrayOrderByConfig<T>[]): T[];
   public orderBy<R>(this: T[], arg: SimpleMapDelegate<T, R> | (ArrayOrderByConfig<T>[]) | DataSorts<any>, sortDirection: SortDirections = SortDirections.Ascending): T[] {
     let items: ArrayOrderByConfig<T>[] | DataSort[] = [];
@@ -351,12 +417,15 @@ export class ArrayExtensions<T> {
     return this;
   }
 
+  /** Returns a new array without `null` and `undefined`. */
   public removeNull(): RemoveNull<T>[];
   public removeNull(this: T[]): RemoveNull<T>[] {
     return this.filter(item => item != null) as RemoveNull<T>[];
   }
 
+  /** Returns the items not in `array`: records are compared by `id`, others by reference. This same array if nothing was removed. */
   public except(array: T[]): T[];
+  /** Returns the items whose `id` is not in `array`, or this same array if nothing was removed. */
   public except<U extends Record>(array: U[]): T[];
   public except<U extends Record>(this: T[], array: T[] | U[]): T[] {
     const results = this
@@ -365,13 +434,17 @@ export class ArrayExtensions<T> {
     return results.length === this.length ? this : results;
   }
 
+  /** Returns a new array of the items NOT passing the filter. */
   public exceptWhere(filter: FilterDelegate<T>): T[];
   public exceptWhere(this: T[], filter: FilterDelegate<T>): T[] {
     return this.filter((item, index) => !filter(item, index));
   }
 
+  /** Removes duplicates (by reference or value for primitives), keeping the first. Returns this same array if there are none. */
   public distinct(): T[];
+  /** Keeps the first item for each value the delegate returns. Returns this same array if nothing was removed. */
   public distinct<V>(delegate: MapDelegate<T, V>): T[];
+  /** Keeps the first item for each value of `key`. Returns this same array if nothing was removed. */
   public distinct(key: keyof T): T[];
   public distinct<V>(this: T[], keyOrDelegate: keyof T | ((item: T, index: number) => V) = item => item as unknown as V): T[] {
     const seen = new Set<V>();
@@ -386,7 +459,9 @@ export class ArrayExtensions<T> {
     return results.length === this.length ? this : results;
   }
 
+  /** True if both hold the same items (`===`), ignoring order. Order is ignored by default-sorting copies, so objects in a different order compare unequal. */
   public equals(array: T[]): boolean;
+  /** As `equals(array)`; pass `ignoreOrder = false` to require the same order. Default is true. */
   public equals(array: T[], ignoreOrder: boolean): boolean;
   public equals(this: T[], array: T[], ignoreOrder = true): boolean {
     if (this === array || (this.length === 0 && array.length === 0)) { return true; }
@@ -399,14 +474,18 @@ export class ArrayExtensions<T> {
     return true;
   }
 
+  /** Adds up the items. 0 for an empty array. */
   public sum(): number;
+  /** Adds up the delegate's values. 0 for an empty array. */
   public sum(delegate: CalculationDelegate<T>): number;
   public sum(this: T[], delegate?: CalculationDelegate<T>): number {
     const newDelegate = typeof (delegate) === 'function' ? delegate : (item: T) => item as unknown as number;
     return this.reduce((a, b, i) => a + newDelegate(b, i, this[i - 1], this[i + 1]), 0);
   }
 
+  /** Smallest number in the array, ignoring non-numbers. 0 if there are none. */
   public min(): number;
+  /** Smallest number returned by the delegate, ignoring non-numbers. 0 if there are none. */
   public min(delegate: CalculationDelegate<T>): number;
   public min(this: T[], delegate?: CalculationDelegate<T>): number {
     const newDelegate = typeof (delegate) === 'function' ? delegate : (item: T) => item as unknown as number;
@@ -415,7 +494,9 @@ export class ArrayExtensions<T> {
     return valid.length > 0 ? valid.reduce((a, b) => a < b ? a : b) : 0;
   }
 
+  /** Largest number in the array, ignoring non-numbers. 0 if there are none. */
   public max(): number;
+  /** Largest number returned by the delegate, ignoring non-numbers. 0 if there are none. */
   public max(delegate: CalculationDelegate<T>): number;
   public max(this: T[], delegate?: CalculationDelegate<T>): number {
     const newDelegate = typeof (delegate) === 'function' ? delegate : (item: T) => item as unknown as number;
@@ -424,6 +505,7 @@ export class ArrayExtensions<T> {
     return valid.length > 0 ? valid.reduce((a, b) => a > b ? a : b) : 0;
   }
 
+  /** Maps the items and drops `null` and `undefined` results. */
   public mapWithoutNull<V>(delegate: MapDelegate<T, V>): NonNullableOrVoid<V>[];
   public mapWithoutNull<V>(this: T[], delegate: MapDelegate<T, V>): NonNullableOrVoid<V>[] {
     const results: NonNullableOrVoid<V>[] = [];
@@ -434,7 +516,9 @@ export class ArrayExtensions<T> {
     return results;
   }
 
+  /** Mean of the numbers in the array, ignoring non-numbers. 0 if there are none. */
   public average(): number;
+  /** Mean of the numbers returned by the delegate, ignoring non-numbers. 0 if there are none. */
   public average(delegate: CalculationDelegate<T>): number;
   public average(this: T[], delegate?: CalculationDelegate<T>): number {
     if (typeof (delegate) !== 'function') { delegate = item => item as unknown as number; }
@@ -447,7 +531,9 @@ export class ArrayExtensions<T> {
     return values.length > 0 ? values.sum() / values.length : 0;
   }
 
+  /** Calls `sum`, `max`, `min` or `average` according to `method`. */
   public aggregate(method: 'sum' | 'max' | 'min' | 'average'): number;
+  /** Calls `sum`, `max`, `min` or `average` with the delegate, according to `method`. */
   public aggregate(method: 'sum' | 'max' | 'min' | 'average', delegate: CalculationDelegate<T>): number;
   public aggregate(method: 'sum' | 'max' | 'min' | 'average', delegate?: CalculationDelegate<T>): number {
     const providedDelegate = delegate as CalculationDelegate<T>;
@@ -459,6 +545,7 @@ export class ArrayExtensions<T> {
     }
   }
 
+  /** Appends `array` to this array in place and returns this array. */
   public absorb(array: T[]): T[];
   public absorb(this: T[], array: T[]): T[] {
     if (array.length < 65535) {
@@ -469,13 +556,16 @@ export class ArrayExtensions<T> {
     return this;
   }
 
+  /** Returns a random item; undefined if the array is empty, despite the type. It is not an "is non-empty" test. */
   public any(): T;
   public any(this: T[]): T {
     const random = Math.floor(Math.random() * this.length);
     return this[random]!;
   }
 
+  /** Returns the items before the first one passing the delegate (all of them if none does). */
   public takeUntil(this: T[], delegate: FilterDelegate<T>): T[];
+  /** As `takeUntil(delegate)`; `andIncluding` also includes the matching item. */
   public takeUntil(this: T[], delegate: FilterDelegate<T>, andIncluding: boolean): T[];
   public takeUntil(this: T[], delegate: FilterDelegate<T>, andIncluding = false): T[] {
     const results: T[] = [];
@@ -490,7 +580,9 @@ export class ArrayExtensions<T> {
     return results;
   }
 
+  /** Compares with `items`, matching by `id` (or `===`). `added` is only in `items`, `removed` only in this array. Each item matches at most once. */
   public diff<P extends Record>(items: P[]): IArrayDiff<T, P>;
+  /** As `diff(items)`, using `matcher` to pair items. `added` is only in `items`, `removed` only in this array. */
   public diff<P>(items: P[], matcher: DiffMatcherDelegate<T, P>): IArrayDiff<T, P>;
   public diff<P>(this: T[], items: P[], matcher?: DiffMatcherDelegate<T, P>): IArrayDiff<T, P> {
     matcher = typeof (matcher) === 'function' ? matcher : (source, target) => isRecord(source) && isRecord(target) ? source.id === target.id : source === target as unknown;
@@ -517,6 +609,7 @@ export class ArrayExtensions<T> {
     return result;
   }
 
+  /** The non-empty string `id`s of the items; other items are skipped. */
   public ids(): string[];
   public ids(this: T[]): string[] {
     const results: string[] = [];
@@ -524,7 +617,12 @@ export class ArrayExtensions<T> {
     return results;
   }
 
+  /** Matches by `===` or `id`, keeps this array's version of matches and unmatched items, and appends new ones. This same array if nothing changed. */
   public mergeWith<P>(items: P[]): T[];
+  /**
+   * Merges `items` into a new array as the options direct; returns this same array if no change is detected.
+   * With `matchOrder`, a change that only removes items can go undetected, returning this array with those items still in it.
+   */
   public mergeWith<P>(items: P[], options: IMergeWithOptions<T, P>): T[];
   public mergeWith<P>(this: T[], items: P[], options?: IMergeWithOptions<T, P>): T[] {
     const newOptions: Required<IMergeWithOptions<T, P>> = {
@@ -599,6 +697,10 @@ export class ArrayExtensions<T> {
     return result as T[];
   }
 
+  /**
+   * Full outer join with `secondArray`, one result per matching pair and per unmatched item. Without a mapper the result is a `[first, second]` tuple.
+   * Whatever a mapper returns is included, even `undefined`.
+   */
   public merge<R, V = [T | undefined, R | undefined][]>(secondArray: R[], options: MergeOptions<T, R, V>): V[];
   public merge<R, V = [T | undefined, R | undefined][]>(this: T[], secondArray: R[], options: MergeOptions<T, R, V>): V[] {
     const { matchBy, mapMatchedTo, mapUnmatchedLeftTo, mapUnmatchedRightTo } = options;
@@ -619,7 +721,12 @@ export class ArrayExtensions<T> {
     return results;
   }
 
+  /**
+   * `mergeWith` using `removeUnmatched` and `matchOrder`: follows the order and membership of `items`, keeping this array's version of matches.
+   * Caution: if the only change is removing items, this array can be returned unchanged.
+   */
   public syncWith<P>(items: P[]): T[];
+  /** As `syncWith(items)`. `removeUnmatched` and `matchOrder` in the options are ignored (always true), and `updateUnmatched` is never called. */
   public syncWith<P>(items: P[], options: IMergeWithOptions<T, P>): T[];
   public syncWith<P>(this: T[], items: P[], options?: IMergeWithOptions<T, P>): T[] {
     return this.mergeWith(items, {
@@ -629,6 +736,7 @@ export class ArrayExtensions<T> {
     });
   }
 
+  /** Returns the first result of `predicate` that is not `undefined`. */
   public findMap<R>(predicate: (item: T, index: number) => R | undefined): R | undefined;
   public findMap<R>(this: T[], predicate: (item: T, index: number) => R | undefined): R | undefined {
     for (let i = 0; i < this.length; i++) {
@@ -643,6 +751,7 @@ export class ArrayExtensions<T> {
     return this.forEachAsync(callback);
   }
 
+  /** Runs the callback for all items concurrently and waits for all to settle. If any rejected, throws one `InternalError` (errors in `meta.errors`). */
   public async forEachAsync(callback: (item: T, index: number) => Promise<void>): Promise<void>;
   public async forEachAsync(this: T[], callback: (item: T, index: number) => Promise<void>): Promise<void> {
     const [, errors] = await Promise.whenAllSettled(this.map((item, index) => callback(item, index)));
@@ -657,6 +766,7 @@ export class ArrayExtensions<T> {
     return this.mapAsync(callback);
   }
 
+  /** Maps all items concurrently, keeping order, and waits for all to settle. If any rejected, throws one `InternalError` (errors in `meta.errors`). */
   public async mapAsync<R>(callback: (item: T, index: number) => Promise<R>): Promise<R[]>;
   public async mapAsync<R>(this: T[], callback: (item: T, index: number) => Promise<R>): Promise<R[]> {
     const [results, errors] = await Promise.whenAllSettled(this.map((item, index) => callback(item, index)));
@@ -665,19 +775,27 @@ export class ArrayExtensions<T> {
     throw new InternalError(`The following errors occurred while mapping through the array:\n${errorMessages}`, { meta: { errors } });
   }
 
+  /** First item where `item[field] === value`, or undefined. */
   public findBy<K extends keyof T>(field: K, value: T[K]): T | undefined;
   public findBy<K extends keyof T>(this: T[], field: K, value: T[K]): T | undefined {
     return this.find(item => item[field] === value);
   }
 
+  /** Removes `item` if this array includes that reference, otherwise `upsert`s it. Does not modify this array. */
   public toggle(item: T): T[];
+  /** `true` upserts `item`; `false` removes it by reference (a different object with the same `id` is not removed). */
   public toggle(item: T, include: boolean): T[];
   public toggle(this: T[], item: T, include?: boolean): T[] {
     if (this.includes(item) && (include == null || include === false)) return this.remove(item);
     return include == null || include === true ? this.upsert(item) : this;
   }
 
+  /**
+   * Returns `"<name> <n>"`, where n is one more than the highest number after `name ` in any item's `name` (or `text`); 1 if none.
+   * `name` is used as an unescaped, unanchored regular expression.
+   */
   public generateNextName<P extends T & ({ name: string; } | { text: string; })>(this: P[], name: string): string;
+  /** Returns `generator(n)`, where n is one more than the largest number `matcher` returns (at least 1). */
   public generateNextName(matcher: (item: T, index: number) => number, generator: (index: number) => string): string;
   public generateNextName(this: T[], matcherOrName: string | ((item: T, index: number) => number), generator?: (index: number) => string): string {
     const matcher = (is.function(matcherOrName) ? matcherOrName : item => {
@@ -699,6 +817,7 @@ export class ArrayExtensions<T> {
     return generator(max + 1);
   }
 
+  /** Returns a random item, or undefined if the array is empty. */
   public random(): T | undefined;
   public random(this: T[]): T | undefined {
     if (this.length === 0) return;
@@ -706,6 +825,10 @@ export class ArrayExtensions<T> {
     return this[randomIndex];
   }
 
+  /**
+   * Returns `count` random distinct items; this same array (not shuffled) if `count >= length`.
+   * Falsy and repeated values are picked at most once or never, so with too few distinct truthy values it loops forever.
+   */
   public randomMany(count: number): T[];
   public randomMany(this: T[], count: number): T[] {
     if (this.length === 0 || count === 0) return [];
@@ -718,6 +841,7 @@ export class ArrayExtensions<T> {
     return results;
   }
 
+  /** The first `count` items; this same array if it has no more than `count`. */
   public take(count: number): T[];
   public take(this: T[], count: number): T[] {
     if (this.length === 0 || this.length <= count) { return this; }
@@ -725,6 +849,7 @@ export class ArrayExtensions<T> {
     return this.slice(0, count);
   }
 
+  /** The last `count` items; this same array if it has no more than `count`. */
   public takeLast(count: number): T[];
   public takeLast(this: T[], count: number): T[] {
     if (this.length === 0 || this.length <= count) { return this; }
@@ -746,7 +871,9 @@ export class ArrayExtensions<T> {
     return this.slice(count);
   }
 
+  /** Map of records keyed by `id` (later duplicates win). Throws if an item has no `id`. */
   public toMap(): Map<string, T>;
+  /** Map of the items keyed by `createKey` (later duplicates win). */
   public toMap<K>(createKey: (item: T, index: number, array: T[]) => K): Map<K, T>;
   public toMap<K = string>(this: T[], createKey?: (item: T, index: number, array: T[]) => K): Map<K, T> {
     const throwError = (index: number): K => {
@@ -755,11 +882,13 @@ export class ArrayExtensions<T> {
     return new Map(this.map((item, index, arr) => [createKey ? createKey(item, index, arr) : isRecord(item) ? item.id as unknown as K : throwError(index), item]));
   }
 
+  /** Returns a new `Set` of the items. */
   public toSet(): Set<T>;
   public toSet(this: T[]): Set<T> {
     return new Set(this);
   }
 
+  /** True if any of `items` is in this array: plain objects with an `id` are matched by `id`, everything else by reference. */
   public hasAnyOf(items: T[]): boolean;
   public hasAnyOf(this: T[], items: T[]): boolean {
     let ids: string[] | undefined = undefined;
@@ -776,13 +905,16 @@ export class ArrayExtensions<T> {
 
 }
 
+/** Static methods added to `Array`. */
 export class ArrayConstructorExtensions {
 
+  /** Creates an array of `length` elements, each set to `undefined`. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   public ofSize<T = any>(length: number): T[] {
     return new Array(length).fill(undefined, 0, length);
   }
 
+  /** Returns one shared empty array, the same instance on every call. Do not mutate it (e.g. with `push` or `absorb`). */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   public empty<T = any>(): Array<T> {
     return emptyArray;

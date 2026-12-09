@@ -55,10 +55,11 @@ function getOperationsUpTo<T extends Record>(audit: AuditOf<T>, timestamp?: Time
   return audit.history.slice(0, index);
 }
 
+// Every value taken from an entry is cloned, because later patches change the record in place and would change the entry too.
 function performOperation<T extends Record>(record: T | undefined, operation: AuditRecord<T>, onError?: (error: Error) => void) {
   switch (operation.type) {
     case 'created': {
-      record = operation.value;
+      record = Object.clone(operation.value);
       break;
     }
     case 'updated': {
@@ -73,7 +74,7 @@ function performOperation<T extends Record>(record: T | undefined, operation: Au
       });
       if (safeOps.length > 0) {
         try {
-          diffApply(record, safeOps.map(({ type, ...rest }) => ({ ...rest, op: type })));
+          diffApply(record, safeOps.map(({ type, ...rest }) => ({ ...Object.clone(rest), op: type })));
         } catch (err) {
           const error = new InternalError('Audit operation failed on record', { meta: { error: err, operation, record } });
           if (typeof onError === 'function') {
@@ -86,7 +87,7 @@ function performOperation<T extends Record>(record: T | undefined, operation: Au
       break;
     }
     case 'restored': {
-      record = operation.value;
+      record = Object.clone(operation.value);
       break;
     }
     case 'deleted': {
@@ -105,8 +106,7 @@ function createRecordFrom<T extends Record>(audit: AuditOf<T>, timestamp?: Times
   const firstOp = operations.first();
   if (lastOp?.type === 'deleted') return;
   if (firstOp?.type !== 'created') return;
-  const original = firstOp.value;
-  let record: any = Object.clone(original);
+  let record: T | undefined;
   for (const operation of operations) { record = performOperation(record, operation, onError); }
   setCurrentRecordForAudit(audit, record);
   return record;
@@ -125,11 +125,11 @@ function updateAuditWith<T extends Record>(currentRecord: T | undefined, auditRe
   const recentRecord = createRecordFrom(auditRecordClone, undefined, onError);
   if (recentRecord == null) {
     // audit has been deleted, so restore with this record    
-    addOpToAudit(auditRecordClone, { type: 'restored', value: currentRecord, userId, timestamp: createTimestamp() });
+    addOpToAudit(auditRecordClone, { type: 'restored', value: Object.clone(currentRecord), userId, timestamp: createTimestamp() });
   } else {
     const ops = diff(recentRecord, currentRecord);
     if (ops.length === 0) return auditRecord; // no changes
-    addOpToAudit(auditRecordClone, { type: 'updated', timestamp: createTimestamp(), ops: ops.map(({ op, ...rest }) => ({ ...rest, type: op })), userId });
+    addOpToAudit(auditRecordClone, { type: 'updated', timestamp: createTimestamp(), ops: ops.map(({ op, ...rest }) => ({ ...Object.clone(rest), type: op })), userId });
   }
   setCurrentRecordForAudit(auditRecordClone, currentRecord);
   return auditRecordClone;
@@ -140,7 +140,7 @@ function restoreTo<T extends Record>(audit: AuditOf<T>, timestamp: Timestamp, us
   const auditRecordClone = cloneAudit(audit);
   const record = createRecordFrom(auditRecordClone, timestamp, onError);
   if (record == null) return { record: undefined, audit: deleteRecord(audit, userId) };
-  addOpToAudit(auditRecordClone, { type: 'restored', value: record, userId, timestamp: createTimestamp() });
+  addOpToAudit(auditRecordClone, { type: 'restored', value: Object.clone(record), userId, timestamp: createTimestamp() });
   setCurrentRecordForAudit(auditRecordClone, record);
   return { record, audit: auditRecordClone };
 }
@@ -163,7 +163,15 @@ function merge<T extends Record>(originalAudit: AuditOf<T>, newAudit: AuditOf<T>
   return mergedAudit;
 }
 
+/**
+ * Starts a new branch audit whose only entry is a `branched` snapshot (a clone) of the record. `onError` is ignored for a record.
+ * Note that a branch audit does not itself replay to a record: see `createRecordFrom`.
+ */
 function createBranchFrom<T extends Record>(record: T, onError?: (error: Error) => void): AuditOf<T>;
+/**
+ * Starts a new branch audit from the given audit's current record; returns undefined if none can be built (e.g. it is deleted).
+ * If the argument is itself an uncached branch audit, the result is also undefined.
+ */
 function createBranchFrom<T extends Record>(audit: AuditOf<T>, onError?: (error: Error) => void): AuditOf<T> | undefined;
 function createBranchFrom<T extends Record>(auditOrRecord: AuditOf<T> | T, onError?: (error: Error) => void): AuditOf<T> | undefined {
   const record = isAudit(auditOrRecord) ? createRecordFrom(auditOrRecord, undefined, onError) : auditOrRecord;
@@ -211,17 +219,52 @@ function lastUpdated<T extends Record>(audit: AuditOf<T>): number | undefined {
   return audit.history.last()?.timestamp;
 }
 
+/**
+ * Functions for keeping an {@link AuditOf} change history for a record and rebuilding the record from it.
+ * Current records are cached per audit object, so do not mutate an audit, or a record obtained from or given to these functions.
+ */
 export const auditor = {
+  /** Creates a new audit with a single `created` entry holding a clone of the record. */
   createAuditFrom,
+  /**
+   * Returns a copy of the audit with the differences between its current record and `currentRecord` appended as `updated`; returns the same audit if nothing differs.
+   * An undefined `currentRecord` records a delete. If the audit yields no current record (deleted, or an uncached branch) a `restored` snapshot is appended instead.
+   * The history holds its own copies, but `currentRecord` is cached by reference, so mutating it afterwards corrupts later comparisons.
+   */
   updateAuditWith,
+  /**
+   * Rebuilds the record by replaying the history, up to and including `timestamp` if given. Returns undefined if the audit is invalid, deleted at that point or does not start with `created`.
+   * Without `timestamp` a cached result is returned by reference if there is one. Replaying with a `timestamp` overwrites that cache, so later calls without one can return the old state.
+   * Replaying never changes `audit.history`.
+   * A failing patch is passed to `onError`, or throws `InternalError` without one. Unsafe paths are skipped, reported only to `onError`.
+   */
   createRecordFrom,
+  /**
+   * Returns a new audit without `branched` entries, led by the `created` entry; with no `created` entry, the `branched` snapshot becomes one, attributed to `userId`.
+   * `userId` is ignored if a `created` entry exists. Returns undefined if the audit is invalid.
+   */
   createFromBranch,
+  /**
+   * Returns the record as it was at `timestamp` and a copy of the audit with a `restored` entry appended.
+   * If there was no record at that time (including before creation, or for a branch audit) the audit is marked deleted and `record` is undefined.
+   * An invalid audit is returned unchanged and reported to `onError`.
+   */
   restoreTo,
+  /** Returns a copy of the audit with a `deleted` entry appended; returns the same audit if it is already deleted. The audit is not validated. */
   delete: deleteRecord,
+  /**
+   * Returns a new audit combining the original history with `newAudit`'s entries other than `created` and `branched`, ordered by timestamp. Entries are not de-duplicated.
+   * Returns `originalAudit` if either is invalid. Throws if `validateRecord` is given and the merged record is not deeply equal to it.
+   */
   merge,
+  /** Starts a new audit with a single `branched` snapshot, from a record or from the current record of an audit. */
   createBranchFrom,
+  /** True if the audit has any entry other than `created` or `branched`; false for an invalid audit. */
   hasHistory,
+  /** True if the audit's last entry is `deleted`; false for an invalid audit. */
   isDeleted,
+  /** Type guard: an object with a string `id` and a `history` array whose first entry is `created` or `branched`. Later entries are not checked. */
   isAudit,
+  /** Timestamp of the last entry (the creation time if never changed), or undefined for an invalid audit. */
   lastUpdated,
 };

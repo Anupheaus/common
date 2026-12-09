@@ -3,20 +3,36 @@ import { InternalError } from '../errors/InternalError';
 
 const callStackRegExp = new RegExp(/^\s{4}at\s(\S+)\s\((.*?):(\d+):(\d+)\)$/, 'gmi');
 
+/** One frame parsed from a stack trace. */
 export interface IFunctionStackTraceInfo {
+  /** Function name as it appears in the stack. */
   methodName: string;
+  /** File path or URL of the frame. */
   file: string;
+  /** Line number in `file`. */
   line: number;
+  /** Column number in `file`. */
   column: number;
 }
 
 declare global {
   // tslint:disable-next-line:interface-name
   interface Function {
+    /** Redefines this function's `name` (mutates it) and returns the same function. */
     setName<T extends Function>(this: T, name: string): T;
+    /**
+     * Shadows the method of this function's name on `instance` with one that calls `delegate`; `next(args)` calls the original bound to `instance`.
+     * Only `instance` is changed. Throws `InternalError` if no method of that name is found.
+     */
     wrap(instance: object, delegate: (args: unknown[], next: (args: unknown[]) => unknown) => unknown): void;
+    /** Returns a shared no-op function, e.g. `Function.empty()`. It returns `undefined` whatever `TReturn` says. */
     empty<TReturn = void>(): () => TReturn;
+    /** Returns a shared function that resolves to `undefined` whatever `TReturn` says. */
     emptyAsync<TReturn = void>(): () => Promise<TReturn>;
+    /**
+     * Returns the current call stack, caller first; the function it is called on is ignored. Only parses V8 `at name (file:line:column)` frames,
+     * so anonymous, `async` and constructor frames are missing, and other engines give an empty array.
+     */
     getStackTrace(): IFunctionStackTraceInfo[];
   }
 }

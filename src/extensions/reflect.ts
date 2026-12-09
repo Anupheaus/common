@@ -4,8 +4,11 @@ import './object';
 import type { AnyObject } from './global';
 import { DateTime } from 'luxon';
 
+/** Kind of access tested by `Reflect.checkPropertyAccess`. */
 export enum PropertyAccess {
+  /** Readable (see `checkPropertyAccess` for how this is judged). */
   CanRead,
+  /** Writable: has a setter or is a writable value. */
   CanWrite,
 }
 
@@ -13,67 +16,132 @@ declare global {
 
   namespace Reflect {
 
+    /** Internal to the path helpers: what to do when part of a property path is missing. */
     interface IEndOfPathAction {
+      /** Value to create at the missing step, if not nullish. */
       value: unknown;
+      /** Whether to carry on down the path after creating the value. */
       shouldContinue: boolean;
     }
 
+    /** Description of a value's type. Nothing in this library creates or returns it. */
     export interface TypeOf<T = object> {
+      /** Name of the type. */
       type: string;
+      /** Whether the value is an array. */
       isArray: boolean;
+      /** Whether the value is an object. */
       isObject: boolean;
+      /** Whether the value is a prototype. */
       isPrototype: boolean;
+      /** Whether the value is a class instance. */
       isInstance: boolean;
+      /** Whether the value is null. */
       isNull: boolean;
+      /** Whether the value is undefined. */
       isUndefined: boolean;
+      /** Whether the value is null or undefined. */
       isNullOrUndefined: boolean;
+      /** Whether the value is a boolean. */
       isBoolean: boolean;
+      /** Whether the value is a number. */
       isNumber: boolean;
+      /** Whether the value is a string. */
       isString: boolean;
+      /** Whether the value is a primitive. */
       isPrimitive: boolean;
+      /** Whether the value is a function. */
       isFunction: boolean;
+      /** Whether the value is a `Date`. */
       isDate: boolean;
+      /** The value described. */
       value: T;
     }
 
+    /** A property visited by `Reflect.walk`. */
     export interface WalkerProperty<T = unknown> {
+      /** Property name. Not updated by `rename`. */
       name: string;
+      /** Names (and array indexes) from the walked root to this property. */
       path: (string | number)[];
+      /** The `WalkerProperty` of the containing property (not the containing object); undefined at the root. */
       parent: object | undefined;
+      /** The property descriptor as it was when visited. */
       descriptor: PropertyDescriptor;
+      /** Position of the property within its object. */
       propertyIndex: number;
+      /** Calls the getter, or returns the value captured when visited, so it does not reflect a later `set`. */
       get(): T;
+      /** Writes the property if it is writable or has a setter; otherwise does nothing. */
       set(value: T): void;
+      /** Moves the property to `newName` on the same object, keeping its descriptor. */
       rename(newName: string): void;
     }
 
+    /** Whether `source` (class or instance) is, or inherits from, `derivesFrom`. Deriving from `Object` returns false. */
     function isOrDerivesFrom(source: unknown, derivesFrom: unknown): boolean;
 
+    /** Class name of an instance or class. Throws for plain objects and primitives; a prototype object gives `undefined`. */
     function className(instance: unknown): string;
 
+    /** Nearest descriptor of `memberKey` on `target` or its prototype chain (excluding `Object.prototype`); `undefined` if none, despite the type. */
     function getDefinition(target: unknown, memberKey: PropertyKey): PropertyDescriptor;
 
+    /** Every descriptor of `memberName` along the prototype chain (excluding `Object.prototype`), nearest first. */
     function getAllDefinitionsForMember(target: unknown, memberName: string): PropertyDescriptor[];
 
+    /**
+     * Descriptors of all string-keyed members along the chain, nearest winning. For a class or instance this starts at the prototype, so instance fields are omitted;
+     * for a plain object it includes its own properties. Names found on `Object.prototype` (`constructor`, `toString`, ...) are always omitted.
+     */
     function getAllDefinitions(target: unknown): PropertyDescriptorMap;
 
+    /** Reads a dot-separated path; `undefined` if any part is missing. */
     function getProperty<T>(target: unknown, propertyName: string): T;
+    /** Reads a dot-separated path. `defaultValue` is returned only when an intermediate part is missing; a missing last property still gives `undefined`. */
     function getProperty<T>(target: unknown, propertyName: string, defaultValue: T): T;
+    /** As above; with `addIfNotExists`, creates the missing path and stores `defaultValue` (as non-enumerable properties) and returns it. */
     function getProperty<T>(target: unknown, propertyName: string, defaultValue: T, addIfNotExists: boolean): T;
 
+    /**
+     * Writes a dot-separated path, creating missing parts. Properties it creates are NON-ENUMERABLE (absent from `Object.keys` and JSON).
+     * Throws if the property is read-only or an intermediate value is null.
+     */
     function setProperty<T>(target: unknown, propertyName: string, value: T): void;
 
+    /**
+     * Tests a dot-separated property. Both kinds are true for a writable value, so a read-only value reports `CanRead` false. False if the property is missing;
+     * throws if an intermediate part is missing.
+     */
     function checkPropertyAccess(target: unknown, propertyName: string, access: PropertyAccess): boolean;
 
+    /**
+     * The prototype chain, nearest first, excluding `Object.prototype`: from a class's prototype, an instance's prototype, or a plain object itself.
+     * Empty for arrays, non-class functions and primitives.
+     */
     function getAllPrototypesOf(target: unknown): Object[];
 
+    /**
+     * Redefines every method (own and inherited) as a self-binding getter on the CLASS prototype, so it affects all instances of that class.
+     * Throws if `target` is not a class or instance.
+     */
     function bindAllMethodsOn(target: unknown): void;
 
+    /**
+     * Calls the method at the dot-separated `name` and returns its result. Intermediate parts that are not objects are skipped rather than failing.
+     * Throws if no function is found.
+     */
     function invoke(target: unknown, name: string, ...args: unknown[]): unknown;
+    /** Calls every implementation of method `name` along the prototype chain (nearest first) on `target`, and returns their results. */
     function invokeAll(target: unknown, name: string, ...args: unknown[]): unknown[];
 
+    /** Calls every getter named `propertyName` along the prototype chain and deep-merges the results, derived classes taking priority. `{}` if none. */
     function getAndCombineAll<T extends {}>(target: unknown, propertyName: string): T;
 
+    /**
+     * Parameter names parsed from the function's source. Only reliable for `function`s and methods with simple parameters:
+     * arrow functions, destructuring and complex default values give wrong results.
+     */
     function parameterNames(func: Function): string[];
 
     /** @deprecated Please use is.deepEqual */
@@ -82,14 +150,26 @@ declare global {
     /** @deprecated Please use is.shallowEqual */
     function areShallowEqual(source: unknown, target: unknown): boolean;
 
+    /**
+     * Replaces `target[method.name]` with a call to `delegate`. Despite the types, `delegate` receives `(originalFunc, ...args)`, so its second parameter is
+     * the first argument rather than an array, and `wrapMethod` itself returns nothing.
+     */
     function wrapMethod<T extends Function, R>(target: object, method: T, delegate: (originalFunc: T, args: unknown[]) => R): R;
 
+    /** Distinct hashes of each prototype in the chain. They are strings, despite the declared `number[]`. */
     function hashesOf(target: unknown): number[];
 
+    /**
+     * Visits each property depth-first, descending into plain objects and arrays (not arrays directly inside arrays). Return `false` to skip a property's children.
+     * A class instance's own fields are not visited, and `Date` and `DateTime` values are not entered.
+     */
     function walk(target: object, onProperty: (property: Reflect.WalkerProperty) => void | false): void;
 
+    /** Reads a path such as `a.b[0].c`. Only descends through plain objects and arrays; `wasFound` is false otherwise or if a part is missing. */
     function getByPath<T = unknown>(target: object, propertyKey: string): { wasFound: boolean; value: T; };
+    /** Writes a path such as `a.b[0].c`, creating missing objects and arrays. Consecutive indexes (`a[0][1]`) are not handled correctly. */
     function setByPath<T = unknown>(target: object, propertyKey: string, value: T): boolean;
+    /** As above; with `createPathIfNotExists` false, returns false if an intermediate part is missing (a missing last property is still set). */
     function setByPath<T = unknown>(target: object, propertyKey: string, value: T, createPathIfNotExists: boolean): boolean;
 
   }

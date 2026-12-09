@@ -14,10 +14,18 @@ import { convertToCorrectPropertyType } from './proxyUtils';
 const proxyCache = new WeakMap<object, ProxyContext>();
 const rootKey: PropertyKey = Symbol('root');
 
+/** The operations on one path of a proxy, from `getProxyApiFrom`. */
 export interface ProxyApi<T = unknown> {
+  /** The value when this API object was obtained (not live). Obtaining it runs the `onGet` callbacks. */
   value: T;
+  /** Whether the property existed when this API object was obtained. */
   isSet: boolean;
+  /**
+   * Subscribes to sets of this path. Despite the types, `callback` receives an `OnSetEvent` (called before the write), not the new value,
+   * and an unsubscribe function is returned.
+   */
   onSet(callback: (newValue: T) => void, props?: OnSetProps): void;
+  /** Sets the value at this path, as `set` of `createProxyOf` does. */
   set(newValue: T): void;
 }
 
@@ -99,20 +107,43 @@ function internalCreateProxyOf<T extends object>(target: T) {
   const proxyInstance = createProxy({ path: [] }, api, fullApi) as ProxyOf<T>;
 
   return {
+    /** Root path proxy: reading any property gives the proxy for that path. `in` and `Object.keys` reflect the target (`Object.keys` throws for an array). */
     proxy: proxyInstance,
+    /**
+     * The value (not a copy) at a proxy or path; with no argument, the target itself. Undefined when missing, and also when the property holds null.
+     * `onGet` callbacks can replace the result.
+     */
     get,
+    /** Whether the property at a proxy or path exists on the target, even if it holds null or undefined. Raises no callbacks. */
     isSet,
+    /**
+     * `set(value)` merges into the target with `Object.assign` (other properties are kept). `set(proxyOrPath, value)` writes there, creating missing parents
+     * (from `onDefault`, else `{}`, or `[]` when a further parent key is a number; a numeric final key alone gives `{}`).
+     * It does nothing if a parent holds null, undefined or a non-object.
+     */
     set,
+    /** `onGet(proxyOrPath, callback, { includeSubProperties })`: called when `get` reads that path (not on proxy property access). Returns the unsubscribe function. */
     onGet,
+    /** `onSet(proxyOrPath, callback, { includeSubProperties })`: called before each `set` of that path, and can change or prevent it. Returns the unsubscribe function. */
     onSet,
+    /** `onAfterSet(proxyOrPath, callback, { includeSubProperties })`: called after each unprevented `set` of that path. Returns the unsubscribe function. */
     onAfterSet,
+    /**
+     * `onDefault(proxyOrPath, callback, { includeSubProperties })`: called when a `set` finds the parent property at that path missing; never on reads.
+     * Returns the unsubscribe function.
+     */
     onDefault,
   };
 }
 
 class GetProxyOfApi<T extends object> { public get type() { return internalCreateProxyOf<T>({} as T); } }
+/** What `createProxyOf` returns. */
 export type ProxyOfApi<T extends object> = GetProxyOfApi<T>['type'];
 
+/**
+ * Observes `target` through paths. Writes made with `set` change `target` itself; changing `target` directly raises no callbacks.
+ * Wherever a proxy or a path is accepted, only the proxy's path is used. Anything else throws a `SyntaxError`.
+ */
 export function createProxyOf<T extends object>(target: T): ProxyOfApi<T> {
   return internalCreateProxyOf(target);
 }

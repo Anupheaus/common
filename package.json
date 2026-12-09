@@ -31,11 +31,13 @@
     "test:watch": "mocha --config ./tests/mocha.js --watch",
     "test-ci": "mocha --config ./tests/mocha.js",
     "findDeclarationErrors": "tsc -p tsconfig.build.json",
-    "check:browser-entry": "node scripts/check-browser-entry.mjs"
+    "check:browser-entry": "node scripts/check-browser-entry.mjs",
+    "check:published-package": "node scripts/check-published-package.mjs"
   },
   "files": [
     "dist",
-    "Agents.md"
+    "AGENTS.md",
+    "src/**/AGENTS.md"
   ],
   "types": "./dist/index.d.mts",
   "typesVersions": {
@@ -47,6 +49,8 @@
   },
   "typings": "./dist/index.d.mts",
   "dependencies": {
+    "@types/luxon": "^3.4.2",
+    "@types/object-hash": "^3.0.6",
     "fast-equals": "^6.0.0",
     "inflection": "^3.0.0",
     "just-diff": "^6.0.2",
@@ -55,6 +59,7 @@
     "nanoid": "^5.1.16",
     "numeral": "^2.0.6",
     "object-hash": "^3.0.0",
+    "ts-toolbelt": "^9.6.0",
     "uuid": "^14.0.0"
   },
   "pnpm": {
@@ -77,11 +82,9 @@
   "devDependencies": {
     "@types/chai": "^5.0.0",
     "@types/chai-as-promised": "^8.0.0",
-    "@types/luxon": "^3.4.2",
     "@types/mocha": "^10.0.6",
     "@types/node": "^25.9.1",
     "@types/numeral": "^2.0.5",
-    "@types/object-hash": "^3.0.6",
     "@typescript-eslint/eslint-plugin": "^8.59.4",
     "@typescript-eslint/parser": "^8.59.4",
     "c8": "^11.0.0",
@@ -92,7 +95,6 @@
     "globals": "^17.6.0",
     "mocha": "^11.0.0",
     "ts-node": "^10.9.2",
-    "ts-toolbelt": "^9.6.0",
     "tsup": "^8.0.0",
     "tsx": "^4.22.3",
     "typescript": "^6.0.3"

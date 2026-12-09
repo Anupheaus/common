@@ -34,7 +34,7 @@ jobs:
         run: pnpm exec tsc -p tsconfig.build.json --noEmit
       # The main entry is bundled into browser apps: it must import no Node built-in (common 0.2.10 did, and broke them).
       - name: Browser-safe main entry
-        run: pnpm run build && pnpm run check:browser-entry
+        run: pnpm run build && pnpm run check:browser-entry && pnpm run check:published-package
       - name: Security audit
         run: pnpm audit --audit-level high
       - name: Secret scan
@@ -104,6 +104,8 @@ jobs:
         run: pnpm run build
       - name: Browser-safe main entry
         run: pnpm run check:browser-entry
+      - name: Published types and class names
+        run: pnpm run check:published-package
       - name: Pack
         run: pnpm pack
       - name: Publish

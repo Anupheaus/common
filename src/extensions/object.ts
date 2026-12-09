@@ -14,42 +14,71 @@ declare global {
 
   // tslint:disable-next-line:interface-name
   interface ObjectConstructor {
+    /**
+     * Defines each function on `target`, keyed by its `name`, as a non-enumerable property, overwriting an existing member with different source.
+     * Failures are logged to the console, not thrown.
+     */
     addMethods(target: object, methods: Function[]): void;
+    /** Copies the own methods (not getters, fields or `constructor`) of `extensionPrototype` onto `targetPrototype`, overwriting. */
     extendPrototype(targetPrototype: object, extensionPrototype: object): void;
     /**
      * Overwrites the values in target with the values in the extensions.  It will overwrite giving priority to the last extension, i.e. if the first extension
      * overwrites property A, and the second extension also has a value for property A, it will take priority and apply it's value rather than the first extension.
+     * Deep merge that mutates plain objects in `target` and returns it. `undefined` values are ignored, arrays of records are matched by `id`,
+     * and `__proto__`, `constructor` and `prototype` keys are skipped.
      */
     merge<T1, T2>(target: T1, extension: T2): T1 & T2;
     /**
      * Overwrites the values in target with the values in the extensions.  It will overwrite giving priority to the last extension, i.e. if the first extension
      * overwrites property A, and the second extension also has a value for property A, it will take priority and apply it's value rather than the first extension.
+     * Deep merge that mutates plain objects in `target` and returns it. `undefined` values are ignored, arrays of records are matched by `id`,
+     * and `__proto__`, `constructor` and `prototype` keys are skipped.
      */
     merge<T1, T2, T3>(target: T1, extension1: T2, extension2: T3): T1 & T2 & T3;
     /**
      * Overwrites the values in target with the values in the extensions.  It will overwrite giving priority to the last extension, i.e. if the first extension
      * overwrites property A, and the second extension also has a value for property A, it will take priority and apply it's value rather than the first extension.
+     * Deep merge that mutates plain objects in `target` and returns it. `undefined` values are ignored, arrays of records are matched by `id`,
+     * and `__proto__`, `constructor` and `prototype` keys are skipped.
      */
     merge<T1, T2, T3, T4>(target: T1, extension1: T2, extension2: T3, extension3: T4): T1 & T2 & T3 & T4;
     /**
      * Overwrites the values in target with the values in the extensions.  It will overwrite giving priority to the last extension, i.e. if the first extension
      * overwrites property A, and the second extension also has a value for property A, it will take priority and apply it's value rather than the first extension.
+     * Deep merge that mutates plain objects in `target` and returns it. `undefined` values are ignored, arrays of records are matched by `id`,
+     * and `__proto__`, `constructor` and `prototype` keys are skipped.
      */
     merge<T>(target: Partial<T>, ...extensions: Partial<T>[]): T;
+    /**
+     * Deep copy of plain objects and arrays. Dates, Luxon `DateTime`s, class instances, `Map`s and `Set`s are shared, not copied.
+     * Functions are re-bound to the copy, a copied setter receives its value wrapped in an array, and circular references overflow the stack.
+     * `replacer` is applied to the root and each nested non-function value; returning `undefined` leaves that value out (the key remains, as `undefined`).
+     */
     // extend<T1, T2>(target: T1, extension: T2): T1 & T2;
     // extend<T1, T2, T3>(target: T1, extension1: T2, extension2: T3): T1 & T2 & T3;
     // extend<T1, T2, T3, T4>(target: T1, extension1: T2, extension2: T3, extension3: T4): T1 & T2 & T3 & T4;
     // extend<T>(target: T, ...extensions: T[]): T;
     clone<T>(target: T, replacer?: (value: unknown) => unknown): T;
+    /** `object-hash` of `target` (SHA-1 hex by default, `ignoreUnknown` on); `''` for null or undefined. */
     // diff(target: object, comparison: object): object;
     hash(target: object, options?: HashOptions): string;
+    /** Only returns `removeProps(value)`; it removes nothing itself. Destructure inside the delegate, e.g. `({ id, ...rest }) => rest`. */
     remove<T, P>(value: T, removeProps: (propsToRemove: T) => P): P;
+    /** Values of the own enumerable string-keyed properties (the native `Object.values` where it exists). */
     // remove2<T, K extends Partial<T>>(value: T, removeProps: K): Pick<T, Diff<keyof T, keyof K>>;
     values<T = unknown>(target: object): T[];
+    /** Returns `delegate()`, or `defaultValue` if the result is nullish or the delegate throws a `TypeError`. Other errors are rethrown. */
     getValueOf<R>(delegate: () => R, defaultValue: R): R;
+    /** Returns `delegate(target)`, or `defaultValue` if the result is nullish or the delegate throws a `TypeError`. Other errors are rethrown. */
     getValueOf<T, R>(target: T, delegate: (target: T) => R, defaultValue: R): R;
+    /** Copies the own prototype members of `sourceClass` (not inherited or static ones) onto `destinationClass`'s prototype, non-enumerable, overwriting. */
     mixin(destinationClass: Function, sourceClass: Function): void;
+    /** Calls `use(object)` then `object.dispose()`, even on throw. Does not await: an async `use` has `dispose` called before it finishes. */
     using<T extends Disposable, R>(object: T, use: (object: T) => R): R;
+    /**
+     * `JSON.stringify` that writes functions as their source. Any second reference to the same object (circular or not) is written as `{}`.
+     * Adds a hidden symbol property to the objects it visits. Circular arrays still throw.
+     */
     stringify(target: object, replacer?: (key: string, value: unknown) => unknown, space?: string | number): string;
   }
 

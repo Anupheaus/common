@@ -4,7 +4,9 @@ import type { TraverseProps } from './traverse';
 import { pathFromArgs, pathsMatch } from './proxyUtils';
 import type { Unsubscribe } from '../events';
 
+/** Options of `onDefault`. */
 export interface OnDefaultProps {
+  /** Also match missing properties below the given path. Default false. */
   includeSubProperties?: boolean;
 }
 
@@ -26,7 +28,9 @@ export function createOnDefault({ proxyCache }: Props) {
     return { value, isSet };
   };
 
+  /** Calls `callback` when a `set` below the proxy's path finds that property missing. Reading never raises it. Returns the unsubscribe function. */
   function onDefault<R>(proxy: R, callback: OnDefaultCallback<R>, props?: OnDefaultProps): Unsubscribe;
+  /** Calls `callback` when a `set` finds the property at `path` missing while walking to a deeper one. Reading never raises it. Returns the unsubscribe function. */
   function onDefault<R>(path: PropertyKey[], callback: OnDefaultCallback<R>, props?: OnDefaultProps): Unsubscribe;
   function onDefault(...args: unknown[]): Unsubscribe {
     if (args.length < 2) throw new SyntaxError('This onGet function requires at least 2 arguments.');

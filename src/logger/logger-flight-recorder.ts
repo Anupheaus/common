@@ -25,15 +25,17 @@ export interface RecordedEntry {
   resolved?: LoggerEntry;
 }
 
+/** Options of `Logger.configureFlightRecorder`. An omitted option keeps its current value; do not pass a size as `undefined`, which makes later logging or scope creation throw. */
 export interface FlightRecorderSettings {
   /** Entries of every level kept per scope. Default 200. */
   bufferSize?: number;
-  /** Entries kept for code outside any scope (and per root logger in the browser). Default 50. */
+  /** Entries kept for code outside any scope on Node. Default 50. Not used in the browser, where each root logger's buffer holds `bufferSize`. */
   sharedBufferSize?: number;
   /** Meta keys redacted at write time, instead of the defaults (`password`, `token`, `authorization`, `cookie`, `credential`, `privateKey`, `prf`, `secret`). */
   redactedKeys?: string[];
 }
 
+/** Options of `Logger.runInScope`. */
 export interface LogScopeOptions {
   /** The scope's id, tagged on every entry logged inside it. Default a new uuid. */
   id?: string;
