@@ -153,30 +153,30 @@ describe('object', () => {
 
     describe('prototype pollution protection', () => {
       afterEach(() => {
-        delete (Object.prototype as any).polluted;
+        delete (Object.prototype as { polluted?: unknown }).polluted;
       });
 
       it('should ignore __proto__ key', () => {
         const target = { a: 1 };
         const source = JSON.parse('{"__proto__": {"polluted": true}}');
-        Object.merge(target, source as any);
-        expect((Object.prototype as any).polluted).to.be.undefined;
-        expect((target as any).polluted).to.be.undefined;
+        Object.merge(target, source as never);
+        expect((Object.prototype as { polluted?: unknown }).polluted).to.be.undefined;
+        expect((target as { polluted?: unknown }).polluted).to.be.undefined;
       });
 
       it('should ignore constructor key', () => {
         const target = { a: 1 };
         const source = JSON.parse('{"constructor": {"prototype": {"polluted": true}}}');
-        Object.merge(target, source as any);
-        expect((Object.prototype as any).polluted).to.be.undefined;
-        expect((target as any).constructor).to.equal(Object);
+        Object.merge(target, source as never);
+        expect((Object.prototype as { polluted?: unknown }).polluted).to.be.undefined;
+        expect((target as object).constructor).to.equal(Object);
       });
 
       it('should ignore prototype key', () => {
         const target = { a: 1 };
-        const source = { prototype: { polluted: true } } as any;
+        const source = { prototype: { polluted: true } } as never;
         Object.merge(target, source);
-        expect((Object.prototype as any).polluted).to.be.undefined;
+        expect((Object.prototype as { polluted?: unknown }).polluted).to.be.undefined;
         expect(Object.getPrototypeOf(target)).to.equal(Object.prototype);
       });
 
@@ -214,7 +214,7 @@ describe('object', () => {
     });
 
     it('returns null for null input', () => {
-      expect(Object.clone(null as any)).to.be.null;
+      expect(Object.clone(null as never)).to.be.null;
     });
 
     it('applies a replacer function to values', () => {
@@ -250,7 +250,7 @@ describe('object', () => {
     });
 
     it('returns the defaultValue when a TypeError is thrown inside the delegate', () => {
-      const obj: any = null;
+      const obj = null as unknown as { value: number };
       expect(Object.getValueOf(obj, o => o.value, 99)).to.equal(99);
     });
 
@@ -264,7 +264,7 @@ describe('object', () => {
     });
 
     it('returns defaultValue in two-argument form when delegate returns null', () => {
-      expect(Object.getValueOf(() => null as any, 'fallback')).to.equal('fallback');
+      expect(Object.getValueOf(() => null as never, 'fallback')).to.equal('fallback');
     });
 
   });

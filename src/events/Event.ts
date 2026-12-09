@@ -62,7 +62,7 @@ interface CommonEventDelegate {
   [PrevEventArgs]: Set<unknown[]>;
 }
 
-/* eslint-disable max-len */
+ 
 /** The subscribe function of a `concurrent` or `in-turn` event. Call it to subscribe; use `Event.raise` to raise the event. */
 export type ArrayResultEventDelegate<FuncType extends AnyFunction = AnyFunction> = ((delegate: FuncType, props?: EventDelegateProps) => Unsubscribe) & { [EventType]: 'array'; } & CommonEventDelegate;
 /** The subscribe function of a `passthrough` event. Call it to subscribe; use `Event.raise` to raise the event. */
@@ -72,7 +72,7 @@ export type EventDelegate<FuncType extends AnyFunction = AnyFunction> = ArrayRes
 
 type MakeArrayResultEventDelegate<FuncType extends AnyFunction = AnyFunction> = FuncType extends ArrayResultEventDelegate<infer A> ? ArrayResultEventDelegate<A> : ArrayResultEventDelegate<FuncType>;
 type MakeSingleResultEventDelegate<FuncType extends AnyFunction = AnyFunction> = FuncType extends SingleResultEventDelegate<infer A> ? SingleResultEventDelegate<A> : SingleResultEventDelegate<FuncType>;
-/* eslint-enable max-len */
+ 
 
 type GetArgsFromEvent<EventType> = EventType extends EventDelegate<(...args: infer A) => any> ? A : never;
 type GetReturnValueFromEvent<EventType> =
@@ -148,7 +148,7 @@ function applyPrevEventsToHandler<FuncType extends AnyFunction>(event: EventDele
 function create<FuncType extends AnyFunction>(): MakeArrayResultEventDelegate<FuncType>;
 /** Exists only to help editor completion of the options; it cannot be satisfied (`ugh: never`). */
 // dummy overload for intellisense only
-// eslint-disable-next-line max-len
+ 
 function create<F extends AnyFunction>(props: (ArrayResultEventCreateProps | SingleResultEventCreateProps) & { ugh: never; }): MakeArrayResultEventDelegate<F> | MakeSingleResultEventDelegate<F>;
 /** Creates a `concurrent` (default) or `in-turn` event and returns its subscribe function; raising it returns an array of the handler results. */
 function create<FuncType extends AnyFunction>(props: ArrayResultEventCreateProps): MakeArrayResultEventDelegate<FuncType>;

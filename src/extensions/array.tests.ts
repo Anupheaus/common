@@ -595,14 +595,14 @@ describe('extension > array', () => {
     });
 
     it('merges partial update into matched items', () => {
-      const array = [{ id: '1', name: 'Alice', age: 30 }];
-      const result = array.update(item => item.id === '1', () => ({ age: 31 }));
+      const people = [{ id: '1', name: 'Alice', age: 30 }];
+      const result = people.update(item => item.id === '1', () => ({ age: 31 }));
       expect(result).to.eql([{ id: '1', name: 'Alice', age: 31 }]);
     });
 
     it('updates multiple matching items', () => {
-      const array = [{ id: '1', active: false }, { id: '2', active: false }];
-      const result = array.update(() => true, () => ({ active: true }));
+      const flags = [{ id: '1', active: false }, { id: '2', active: false }];
+      const result = flags.update(() => true, () => ({ active: true }));
       expect(result.every(item => item.active)).to.be.true;
     });
 

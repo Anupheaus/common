@@ -44,7 +44,7 @@ export function repeatOnError<T>(delegate: () => T, config: IConfig<T>): T {
   const handleError = (error: Error): T => {
     if (onAttempt(attempt, error) !== false && (maxAttempts === 0 || attempt < maxAttempts)) {
       attempt++;
-      // eslint-disable-next-line @typescript-eslint/no-use-before-define
+       
       return attemptToExecuteDelegate();
     } else if (onFailure) {
       return onFailure(error);
@@ -58,7 +58,7 @@ export function repeatOnError<T>(delegate: () => T, config: IConfig<T>): T {
       let result = delegate();
       if (is.promise(result)) { return result.catch(handleError) as unknown as T; }
       let successResult: T | void | undefined;
-      try { successResult = onSuccess(result, attempt); } catch (e) { /* ignore */ }
+      try { successResult = onSuccess(result, attempt); } catch { /* ignore */ }
       if (successResult !== undefined) { result = successResult as T; }
       return result;
     } catch (error) {

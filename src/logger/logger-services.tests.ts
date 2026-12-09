@@ -80,7 +80,7 @@ describe('logger > LoggerServices', () => {
       ]);
       const body = JSON.parse(capturedInit.body as string);
       expect(body.streams).to.have.lengthOf(2);
-      const levels = body.streams.map((s: any) => s.stream.level).sort();
+      const levels = body.streams.map((s: { stream: { level: string } }) => s.stream.level).sort();
       expect(levels).to.include('info');
       expect(levels).to.include('error');
     });

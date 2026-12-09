@@ -300,7 +300,7 @@ describe('extensions', () => {
       });
 
       it('should handle numeric values', () => {
-        expect('Count: ${n}'.asTemplate({ n: 42 as any })).to.equal('Count: 42');
+        expect('Count: ${n}'.asTemplate({ n: 42 as never })).to.equal('Count: 42');
       });
 
     });

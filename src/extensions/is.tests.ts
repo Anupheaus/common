@@ -185,7 +185,7 @@ describe('is', () => {
       if (is.array(unknownValue)) unknownValue.filter(parseUnknown);
       if (is.array(unknownValue)) unknownValue.filter(parseNumber);
       if (is.array(anyArray)) anyArray.filter(parseUnknown);
-      if (is.array(anyArray)) anyArray.filter(parseNumber as any);
+      if (is.array(anyArray)) anyArray.filter(parseNumber as never);
       if (is.array<number>(anyArray)) anyArray.filter(parseNumber);
       if (is.array(numberArray)) numberArray.filter(parseNumber);
       if (is.array<number>(mixedArray)) mixedArray.filter(parseNumber);
@@ -505,7 +505,7 @@ describe('is', () => {
 
     it('returns true for thenable/catchable objects', () => {
       const thenableObj = { then: () => { }, catch: () => { } };
-      expect(is.promise(thenableObj as any)).to.be.true;
+      expect(is.promise(thenableObj as never)).to.be.true;
     });
 
     it('returns false for non-promises', () => {

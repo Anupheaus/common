@@ -61,7 +61,7 @@ export class Collection<T> {
   /** Returns the item at this position in insertion order, or undefined if out of range (negative indexes included). */
   public get(index: number): T | undefined;
   /** Implementation of the overloads above. */
-  public get(index?: number): any {
+  public get(index?: number): T[] | T | undefined {
     const allItems = this.toArray();
     return index == null ? allItems : allItems[index];
   }

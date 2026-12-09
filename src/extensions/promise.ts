@@ -7,7 +7,7 @@ import { is } from './is';
 import { InternalError } from '../errors';
 
 /** Settlement state of a `DeferredPromise`. */
-// eslint-disable-next-line no-shadow
+ 
 export enum PromiseState {
   /** Neither `resolve` nor `reject` has been called. */
   Pending,

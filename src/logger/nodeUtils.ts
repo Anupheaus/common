@@ -2,7 +2,7 @@ import type { AnyObject } from '../extensions';
 import { nodeBuiltin } from './nodeBuiltins';
 
 function stripToOnlyPrintableCharacters(str: string) {
-  // eslint-disable-next-line no-useless-escape
+   
   return str.replace(/[^a-zA-Z0-9\s\.,;:<>!@#$%^&*()_+={}\[\]|\-`~\\/?'"<>]/g, '');
 }
 

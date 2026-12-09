@@ -178,15 +178,15 @@ describe('createProxyOf', () => {
     it('is called exactly once per unset intermediate object when setting a deep path', () => {
       const { proxy, set, onDefault } = setupTest();
       let callCount = 0;
-      onDefault(proxy.notSetObject, (e: OnDefaultEvent) => { callCount++; e.value = {} as any; });
+      onDefault(proxy.notSetObject, (e: OnDefaultEvent) => { callCount++; e.value = {} as never; });
       set(proxy.notSetObject?.subProperty, 'val');
       expect(callCount).to.equal(1);
     });
     it('is NOT called when the intermediate object is already set', () => {
       const { original, proxy, set, onDefault } = setupTest();
-      (original as any).notSetObject = { subProperty: 'existing' };
+      (original as { notSetObject?: unknown }).notSetObject = { subProperty: 'existing' };
       let callCount = 0;
-      onDefault(proxy.notSetObject, (e: OnDefaultEvent) => { callCount++; e.value = {} as any; });
+      onDefault(proxy.notSetObject, (e: OnDefaultEvent) => { callCount++; e.value = {} as never; });
       set(proxy.notSetObject?.subProperty, 'val');
       expect(callCount).to.equal(0);
     });

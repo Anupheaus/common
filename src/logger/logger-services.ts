@@ -103,7 +103,7 @@ function useNewRelic(apiKey: string, server: string = 'log-api.eu.newrelic.com',
         headers: {
           'Api-Key': apiKey,
           'Content-Type': 'application/json',
-        } as any,
+        },
         body: JSON.stringify(body),
       });
       if (!response.ok) {

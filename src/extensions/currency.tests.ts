@@ -24,7 +24,7 @@ describe('currency', () => {
   });
 
   it('returns 0 for null, NaN, or 0', () => {
-    expect(Currency.roundTo(null as any, 'upTo0')).to.equal(0);
+    expect(Currency.roundTo(null as never, 'upTo0')).to.equal(0);
     expect(Currency.roundTo(NaN, 'upTo0')).to.equal(0);
     expect(Currency.roundTo(0, 'upTo0')).to.equal(0);
   });

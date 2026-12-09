@@ -12,7 +12,8 @@ export interface HashOptions {
   excludeValues?: boolean;
   /** Default `true` here, `false` in `object-hash`. */
   ignoreUnknown?: boolean;
-  replacer?: (value: any) => any;
+  /** Called with each value before it is hashed. Typed `any` as in `object-hash`, so existing callbacks with any parameter type still compile. */
+  replacer?: (value: any) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
   /** Default `true`. */
   respectFunctionNames?: boolean;
   /** Default `true`. */

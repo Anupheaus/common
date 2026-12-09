@@ -4,7 +4,7 @@ describe('DataRequestResponseModels', () => {
 
   describe('DataRequest.isEmpty', () => {
     it('returns true for null', () => {
-      expect(DataRequest.isEmpty(null as any)).to.be.true;
+      expect(DataRequest.isEmpty(null as never)).to.be.true;
     });
 
     it('returns true for empty request', () => {

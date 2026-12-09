@@ -55,7 +55,7 @@ describe('events', () => {
       let unsub2Called = false;
       let canUnsubscribe2Now = false;
       a(() => {
-        // eslint-disable-next-line @typescript-eslint/no-use-before-define
+         
         if (canUnsubscribe2Now) { unsub2(); }
       });
       const unsub2 = a(() => { unsub2Called = true; });

@@ -22,7 +22,7 @@ describe('chain', () => {
   });
 
   it('filters non-functions', () => {
-    const c = chain((x: number) => x + 1, null as any, undefined as any);
+    const c = chain((x: number) => x + 1, null as never, undefined as never);
     expect(c(1)).to.equal(2);
   });
 });

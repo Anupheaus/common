@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-use-before-define */
+ 
 /* eslint-disable max-classes-per-file */
 import type { ProxyOf } from '../proxy';
 import { isProxySymbol } from '../proxy/privateModels';
@@ -27,7 +27,7 @@ const isoDateRegex = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(([+-]\d\d:\d\d)|Z)
 export class Is {
 
   /** Negated checks. Only `null`, `array`, `empty`, `blank` and `object` exist here. */
-  public get not() { return isNot; } // eslint-disable-line @typescript-eslint/no-use-before-define
+  public get not() { return isNot; }  
 
   /** True when the value is `null` or `undefined`. */
   public null(value: unknown): value is null | undefined;
@@ -265,7 +265,7 @@ export class Is {
    */
   public proxy<T>(value: T | unknown): value is ProxyOf<T> {
     if (value == null) return false;
-    return (value as any)[isProxySymbol] === true;
+    return (value as { [key: symbol]: unknown })[isProxySymbol] === true;
   }
 
   /**

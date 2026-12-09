@@ -439,7 +439,7 @@ describe('reflect', () => {
       const obj: Record<string, unknown> = {};
       const result = Reflect.getProperty(obj, 'newProp', 99, true);
       expect(result).to.equal(99);
-      expect((obj as any).newProp).to.equal(99);
+      expect((obj as { newProp?: number }).newProp).to.equal(99);
     });
 
   });
@@ -455,7 +455,7 @@ describe('reflect', () => {
     it('adds a new top-level property when it does not exist', () => {
       const obj: Record<string, unknown> = {};
       Reflect.setProperty(obj, 'y', 'hello');
-      expect((obj as any).y).to.equal('hello');
+      expect((obj as { y?: string }).y).to.equal('hello');
     });
 
     it('sets a value on a nested dotted path', () => {
@@ -467,7 +467,7 @@ describe('reflect', () => {
     it('creates intermediate objects when path does not exist', () => {
       const obj: Record<string, unknown> = {};
       Reflect.setProperty(obj, 'a.b.c', 'created');
-      expect((obj as any).a.b.c).to.equal('created');
+      expect((obj as unknown as { a: { b: { c: string } } }).a.b.c).to.equal('created');
     });
 
   });

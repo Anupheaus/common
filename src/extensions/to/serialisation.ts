@@ -37,7 +37,7 @@ function mapEntries(data: AnyObject, convert: (value: unknown) => unknown): AnyO
   return result;
 }
 
-function deserialiseArray(data: any[]) {
+function deserialiseArray(data: unknown[]) {
   return data.map(value => deserialiseValue(value, false));
 }
 
@@ -89,7 +89,7 @@ type SerialisedCopies = WeakSet<object>;
 /** Whether converting this converted value again would give an equal value: true for anything but an unsettled copy. */
 const isSettled = (value: unknown, copies: SerialisedCopies): boolean => typeof value !== 'object' || value == null || copies.has(value);
 
-function serialiseArray(data: any[], copies: SerialisedCopies) {
+function serialiseArray(data: unknown[], copies: SerialisedCopies) {
   const result = data.map(value => serialiseValue(value, copies));
   if (result.every(value => isSettled(value, copies))) copies.add(result);
   return result;

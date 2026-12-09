@@ -12,7 +12,7 @@ interface DataFilterOperatorListItem extends ListItem {
   acceptableTypes: DataFilterValueTypes[];
 }
 
-const { ids: filterOperatorIds, pairs: DataFilterOperatorPairs } = ListItems.as<DataFilterOperatorListItem>().create([
+const { ids: _filterOperatorIds, pairs: DataFilterOperatorPairs } = ListItems.as<DataFilterOperatorListItem>().create([
   { id: '$eq', text: 'is equal to', acceptableTypes: ['string', 'number', 'boolean', 'date', 'currency'] },
   { id: '$ne', text: 'is not equal to', acceptableTypes: ['string', 'number', 'boolean', 'date', 'currency'] },
   { id: '$gt', text: 'is greater than', acceptableTypes: ['number', 'date', 'currency'] },
@@ -32,7 +32,7 @@ const { ids: filterOperatorIds, pairs: DataFilterOperatorPairs } = ListItems.as<
 /** Array (not a map) of the filter operators as `{ id, text, acceptableTypes }`, for building filter UIs. `$elemMatch` and `$size` are not listed. */
 export const DataFilterOperators = DataFilterOperatorPairs;
 /** Union of the operator ids in `DataFilterOperators`. */
-export type DataFilterOperator = typeof filterOperatorIds;
+export type DataFilterOperator = typeof _filterOperatorIds;
 
 export namespace DataFilterOperator {
   /** Operators that take a boolean. */
@@ -53,17 +53,17 @@ type SingleValueKeys<ValueType> = Partial<Record<typeof DataFilterOperator.singl
 type SingleValueStringKeys<ValueType> = Omit<SingleValueKeys<ValueType>, '$regex'> & { $regex?: RegExp | string; };
 type MultiValueKeys<ValueType> = Partial<Record<typeof DataFilterOperator.multiValueKeys[number], ValueType[]>>;
 type BooleanValueKeys = Partial<Record<typeof DataFilterOperator.booleanKeys[number], boolean>>;
-type ArrayValueKeys<ValueType extends Array<any>> = Partial<
+type ArrayValueKeys<ValueType extends unknown[]> = Partial<
   Record<typeof DataFilterOperator.arrayValueSingleKeys[number], ValueType[number]> &
   Record<typeof DataFilterOperator.arrayValueMultiKeys[number], ValueType> &
   { $size?: number; }
 >;
 
 type WhereClauseWrapper<ValueType> =
-  NonNullable<ValueType> extends Array<any> ? ArrayValueKeys<NonNullable<ValueType>> & BooleanValueKeys
+  NonNullable<ValueType> extends unknown[] ? ArrayValueKeys<NonNullable<ValueType>> & BooleanValueKeys
   : NonNullable<ValueType> extends string ? SingleValueStringKeys<ValueType> & MultiValueKeys<ValueType> & BooleanValueKeys
   : NonNullable<ValueType> extends PrimitiveType ? SingleValueKeys<ValueType> & MultiValueKeys<ValueType> & BooleanValueKeys
-  : NonNullable<ValueType> extends DateTime<any> ? SingleValueKeys<ValueType> & BooleanValueKeys
+  : NonNullable<ValueType> extends DateTime<boolean> ? SingleValueKeys<ValueType> & BooleanValueKeys
   : NonNullable<ValueType> extends AnyObject ? DataFilters<NonNullable<ValueType>> & BooleanValueKeys : never;
 
 type NonArrayOf<ValueType> = ValueType extends Array<infer T> ? T : ValueType;

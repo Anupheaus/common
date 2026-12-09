@@ -29,7 +29,7 @@ export interface ProxyApi<T = unknown> {
   set(newValue: T): void;
 }
 
-class GetProxyApiTypes<T extends object> { public set() { return createSet<T>({} as any); } }
+class GetProxyApiTypes<T extends object> { public set() { return createSet<T>({} as never); } }
 
 interface FullInternalProxyApi<T extends object = object> {
   get: ReturnType<typeof createGet>['get'];

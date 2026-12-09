@@ -380,15 +380,15 @@ export class ArrayExtensions<T> {
   public orderBy<R>(sorterDelegate: SimpleMapDelegate<T, R>, direction: SortDirections): T[];
   /** Returns a copy sorted by each config in priority order. A config without a `direction` is ignored entirely. */
   public orderBy(config: ArrayOrderByConfig<T>[]): T[];
-  public orderBy<R>(this: T[], arg: SimpleMapDelegate<T, R> | (ArrayOrderByConfig<T>[]) | DataSorts<any>, sortDirection: SortDirections = SortDirections.Ascending): T[] {
+  public orderBy<R>(this: T[], arg: SimpleMapDelegate<T, R> | (ArrayOrderByConfig<T>[]) | DataSorts<T extends AnyObject ? T : never>, sortDirection: SortDirections = SortDirections.Ascending): T[] {
     let items: ArrayOrderByConfig<T>[] | DataSort[] = [];
     if (typeof (arg) === 'function') { items = [{ delegate: arg, direction: sortDirection }]; }
     else if (typeof (arg) === 'string') { items = [[arg, 'asc']]; }
     else if (arg instanceof Array) { items = arg as DataSort[]; }
     if (items instanceof Array) {
       if (items.length === 0) return this;
-      const strictItems: ArrayOrderByConfig<any>[] = items.mapWithoutNull(item => {
-        let delegate: SimpleMapDelegate<T, any> | undefined;
+      const strictItems: ArrayOrderByConfig<T>[] = items.mapWithoutNull(item => {
+        let delegate: SimpleMapDelegate<T> | undefined;
         let direction: SortDirections | undefined;
         if (typeof (item) === 'string') {
           delegate = val => is.object(val) ? val[item] : val;
@@ -511,7 +511,7 @@ export class ArrayExtensions<T> {
     const results: NonNullableOrVoid<V>[] = [];
     this.forEach((item, index) => {
       const value = delegate(item, index);
-      if (value != null) { results.push(value as any); }
+      if (value != null) { results.push(value as NonNullableOrVoid<V>); }
     });
     return results;
   }
@@ -808,7 +808,7 @@ export class ArrayExtensions<T> {
         const number = parseInt(numberValue, 10);
         if (isNaN(number)) return 0;
         return number;
-      } catch (error) {
+      } catch {
         return 0;
       }
     }) as (item: T, index: number) => number;

@@ -34,11 +34,21 @@ function compareDates(valA: unknown, valB: unknown): boolean | undefined {
   }
 }
 
+/** The parts of a React element or fibre that are compared; anything else is not read. */
+interface ReactNodeLike {
+  constructor: { name: string; };
+  type?: { name?: string; };
+  key?: unknown;
+  pendingProps?: unknown;
+  props?: unknown;
+  $$typeof?: unknown;
+}
+
 function compareReactNodes(valA: unknown, valB: unknown, isShallow: boolean): boolean | undefined {
   if ((typeof (valA) !== 'object' || valA == null) && (typeof (valB) !== 'object' || valB == null)) return;
   if ((typeof (valA) !== 'object' || valA == null) || (typeof (valB) !== 'object' || valB == null)) return false;
-  const nodeA = valA as any;
-  const nodeB = valB as any;
+  const nodeA = valA as ReactNodeLike;
+  const nodeB = valB as ReactNodeLike;
   if (nodeA.constructor.name === 'FiberNode' || nodeB.constructor.name === 'FiberNode') {
     if (nodeA.constructor.name !== 'FiberNode' || nodeB.constructor.name !== 'FiberNode') return false;
     if (nodeA.type?.name !== nodeB.type?.name) return false;

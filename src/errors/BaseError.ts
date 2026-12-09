@@ -61,10 +61,10 @@ export class Error extends globalThis.Error {
     Object.setPrototypeOf(this, new.target.prototype);
     const anyProps = props as AnyObject;
     if (anyProps instanceof Error) return anyProps;
-    const propsAsAny = props as any;
-    if (propsAsAny instanceof globalThis.Error) {
+    const nativeError: unknown = props;
+    if (nativeError instanceof globalThis.Error) {
       // A native Error was passed directly as props — extract its message and name
-      props = { message: propsAsAny.message || undefined, title: propsAsAny.name } as Props;
+      props = { message: nativeError.message || undefined, title: nativeError.name } as Props;
     }
     if (typeof (anyProps['@error']) === 'string') {
       const errorType = errorTypes.get(anyProps['@error']);
@@ -103,15 +103,6 @@ export class Error extends globalThis.Error {
     if (error instanceof Error) return error;
   }
 
-  /** Read-only at runtime: defined as a getter with no setter. */
-  declare message: string;
-  /** The name of the constructed class; used as the `@error` type when serialised. */
-  declare name: string;
-  /** Message, title and other data. */
-  #props: InternalProps;
-  /** Set by `markAsHandled`. */
-  #hasBeenHandled: boolean;
-
   /**
    * Registers a subclass by class name so serialised errors can be rebuilt as it; a later class with the same name replaces it.
    * Rebuilding does not run the subclass constructor, so state it sets there is not restored.
@@ -124,6 +115,15 @@ export class Error extends globalThis.Error {
   public static isErrorObject(value: unknown): value is ReturnType<InstanceType<typeof Error>['toJSON']> {
     return is.plainObject(value) && Reflect.has(value, '@error');
   }
+
+  /** Read-only at runtime: defined as a getter with no setter. */
+  declare message: string;
+  /** The name of the constructed class; used as the `@error` type when serialised. */
+  declare name: string;
+  /** Message, title and other data. */
+  #props: InternalProps;
+  /** Set by `markAsHandled`. */
+  #hasBeenHandled: boolean;
 
   /** Short heading for the error. */
   public get title() { return this.#props.title; }

@@ -23,8 +23,8 @@ export interface Difference {
   op: Operation;
   /** Keys and array indexes leading to the changed value. */
   path: (string | number)[];
-  /** The new value; absent for `remove`. */
-  value: any;
+  /** The new value; absent for `remove`. Typed `any` because it is whatever `just-diff` produced, and callers read it directly. */
+  value: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
 /** Converters from unknown values, exposed as `to`. */
@@ -202,7 +202,7 @@ class To {
       return typeof (value);
     } else {
       const typeNameAsString = typeNameOrValue instanceof Date ? 'date' : typeNameOrValue instanceof Array ? 'array' : typeNameOrValue as string;
-      // eslint-disable-next-line @typescript-eslint/no-use-before-define
+       
       const mappingFunction: Function = standardDataTypesMapping[typeNameAsString]!;
       return mappingFunction(value, defaultValue);
     }

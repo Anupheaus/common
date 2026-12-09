@@ -45,22 +45,22 @@ describe('to', () => {
 
     truthyValues.forEach(value => {
       it(`converts ${JSON.stringify(value)} to true`, () => {
-        expect(to.boolean(value as any)).to.be.true;
+        expect(to.boolean(value as never)).to.be.true;
       });
     });
 
     falsyValues.forEach(value => {
       it(`converts ${JSON.stringify(value)} to false`, () => {
-        expect(to.boolean(value as any)).to.be.false;
+        expect(to.boolean(value as never)).to.be.false;
       });
     });
 
     it('returns false for null when no default', () => {
-      expect(to.boolean(null as any)).to.be.false;
+      expect(to.boolean(null as never)).to.be.false;
     });
 
     it('returns defaultValue for null when provided', () => {
-      expect(to.boolean(null as any, true)).to.be.true;
+      expect(to.boolean(null as never, true)).to.be.true;
     });
 
     it('evaluates a function and returns its boolean result', () => {
@@ -118,7 +118,7 @@ describe('to', () => {
     });
 
     it('returns a no-op when value is not a function and no default provided', () => {
-      const result = to.function(null as any);
+      const result = to.function(null as never);
       expect(result).to.be.a('function');
     });
 
@@ -137,7 +137,7 @@ describe('to', () => {
     });
 
     it('returns empty object when value is null and no default provided', () => {
-      expect(to.object(null as any)).to.deep.equal({});
+      expect(to.object(null as never)).to.deep.equal({});
     });
 
   });
@@ -150,9 +150,9 @@ describe('to', () => {
     });
 
     it('returns empty array when value is not an array', () => {
-      expect(to.array(null as any)).to.deep.equal([]);
-      expect(to.array(undefined as any)).to.deep.equal([]);
-      expect(to.array('foo' as any)).to.deep.equal([]);
+      expect(to.array(null as never)).to.deep.equal([]);
+      expect(to.array(undefined as never)).to.deep.equal([]);
+      expect(to.array('foo' as never)).to.deep.equal([]);
     });
 
   });
@@ -200,7 +200,7 @@ describe('to', () => {
     });
 
     it('returns the wildcard value when key does not match', () => {
-      expect(to.switchMap('c' as any, { a: 1, '*': 99 })).to.equal(99);
+      expect(to.switchMap('c' as never, { a: 1, '*': 99 })).to.equal(99);
     });
 
   });

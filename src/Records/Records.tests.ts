@@ -37,7 +37,7 @@ describe('Records', () => {
 
   it('throws when adding record without id', () => {
     const records = new Records<TestRecord>();
-    expect(() => records.add({ id: undefined as any, name: 'x' })).to.throw('No valid id');
+    expect(() => records.add({ id: undefined as never, name: 'x' })).to.throw('No valid id');
   });
 
   it('remove by id', () => {

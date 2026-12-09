@@ -47,7 +47,7 @@ describe('auditor', () => {
   it('can do an add audit', () => {
     const originalRecord = { id: '1', name: 'test', address: { street: '123 Main St', city: 'Anytown', state: 'CA', zip: '12345' } };
     const audit = auditor.createAuditFrom(originalRecord, 'user1');
-    const updatedAudit = auditor.updateAuditWith({ ...originalRecord, something: 'new' } as any, audit, 'user1');
+    const updatedAudit = auditor.updateAuditWith({ ...originalRecord, something: 'new' } as never, audit, 'user1');
     const lastOperation = updatedAudit.history.last() as AuditUpdateRecord;
     expect(lastOperation.type).to.be.equal('updated');
     expect(lastOperation.ops).to.be.deep.equal([{ type: 'add', path: ['something'], value: 'new' }]);
@@ -56,7 +56,7 @@ describe('auditor', () => {
   it('can do a remove audit', () => {
     const originalRecord = { id: '1', name: 'test', address: { street: '123 Main St', city: 'Anytown', state: 'CA', zip: '12345' } };
     const audit = auditor.createAuditFrom(originalRecord, 'user1');
-    const updatedAudit = auditor.updateAuditWith({ id: '1', name: 'test' } as any, audit, 'user1');
+    const updatedAudit = auditor.updateAuditWith({ id: '1', name: 'test' } as never, audit, 'user1');
     const lastOperation = updatedAudit.history.last() as AuditUpdateRecord;
     expect(lastOperation.type).to.be.equal('updated');
     expect(lastOperation.ops).to.be.deep.equal([{ type: 'remove', path: ['address'] }]);
@@ -248,12 +248,12 @@ describe('auditor', () => {
     oldAudit = auditor.updateAuditWith({ id: '1', name: 'test2' }, oldAudit, 'user1');
     let newAudit = auditor.createAuditFrom({ id: '1', name: 'test2' }, 'user1');
     newAudit = auditor.updateAuditWith({ id: '1', name: 'test3' }, newAudit, 'user1');
-    expect(() => auditor.merge(oldAudit, newAudit, { id: '1', name: 'wrong' } as any)).to.throw('Record does not match');
+    expect(() => auditor.merge(oldAudit, newAudit, { id: '1', name: 'wrong' } as never)).to.throw('Record does not match');
   });
 
   it('merge returns originalAudit when newAudit is invalid', () => {
     const originalAudit = auditor.createAuditFrom({ id: '1', name: 'test' }, 'user1');
-    const invalidAudit = { id: '1', history: [{ type: 'updated' }] } as any;
+    const invalidAudit = { id: '1', history: [{ type: 'updated' }] } as never;
     const result = auditor.merge(originalAudit, invalidAudit);
     expect(result).to.equal(originalAudit);
   });
@@ -277,9 +277,9 @@ describe('auditor', () => {
     const original = { id: '1', address: { city: 'London', zip: 'EC1' } };
     let audit = auditor.createAuditFrom(original, 'user1');
     audit = auditor.updateAuditWith({ id: '1', address: { city: 'Paris', zip: 'EC1' } }, audit, 'user1');
-    const lastOp = audit.history[1] as any;
+    const lastOp = audit.history[1] as unknown as { type: string; ops: { path: string[] }[] };
     expect(lastOp.type).to.equal('updated');
-    const cityOp = lastOp.ops.find((op: any) => op.path.join('.') === 'address.city');
+    const cityOp = lastOp.ops.find((op: { path: string[] }) => op.path.join('.') === 'address.city');
     expect(cityOp).not.to.be.undefined;
     expect(cityOp.value).to.equal('Paris');
   });
@@ -308,8 +308,8 @@ describe('auditor', () => {
 
   describe('prototype pollution via diff ops', () => {
     afterEach(() => {
-      delete (Object.prototype as any).polluted;
-      delete (Object.prototype as any).polluted2;
+      delete (Object.prototype as { polluted?: unknown; polluted2?: unknown }).polluted;
+      delete (Object.prototype as { polluted?: unknown; polluted2?: unknown }).polluted2;
     });
 
     it('should not pollute Object.prototype when audit ops contain dangerous paths', () => {
@@ -323,11 +323,11 @@ describe('auditor', () => {
         userId: 'user1',
         ops: [{ type: 'add' as const, path: ['__proto__', 'polluted'], value: true }],
       };
-      (audit as any).history.push(poisonedOp);
+      (audit.history as unknown[]).push(poisonedOp);
 
       // This should not throw, and should not pollute Object.prototype
       auditor.createRecordFrom(audit);
-      expect((Object.prototype as any).polluted).to.be.undefined;
+      expect((Object.prototype as { polluted?: unknown; polluted2?: unknown }).polluted).to.be.undefined;
     });
 
     it('should not pollute Object.prototype when audit ops contain constructor path', () => {
@@ -340,10 +340,10 @@ describe('auditor', () => {
         userId: 'user1',
         ops: [{ type: 'add' as const, path: ['constructor', 'prototype', 'polluted2'], value: true }],
       };
-      (audit as any).history.push(poisonedOp);
+      (audit.history as unknown[]).push(poisonedOp);
 
       auditor.createRecordFrom(audit);
-      expect((Object.prototype as any).polluted2).to.be.undefined;
+      expect((Object.prototype as { polluted?: unknown; polluted2?: unknown }).polluted2).to.be.undefined;
     });
 
     it('should still apply safe ops when an updated entry also contains a dangerous op', () => {
@@ -360,10 +360,10 @@ describe('auditor', () => {
           { type: 'add' as const, path: ['__proto__', 'polluted'], value: true }, // dangerous
         ],
       };
-      (audit as any).history.push(mixedOp);
+      (audit.history as unknown[]).push(mixedOp);
 
       const result = auditor.createRecordFrom(audit);
-      expect((Object.prototype as any).polluted).to.be.undefined;
+      expect((Object.prototype as { polluted?: unknown; polluted2?: unknown }).polluted).to.be.undefined;
       expect(result?.name).to.equal('Bob'); // safe op was applied
     });
   });

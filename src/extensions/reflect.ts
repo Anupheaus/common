@@ -238,7 +238,7 @@ Object.addMethods(Reflect, [
       const definition = Reflect.getOwnPropertyDescriptor(nullableTarget, memberName) || null;
       if (definition != null) { definitions.push(definition); }
       nullableTarget = Reflect.getPrototypeOf(nullableTarget);
-    } while (true); // eslint-disable-line no-constant-condition
+    } while (true);  
     return definitions;
   },
 
@@ -460,7 +460,7 @@ Object.addMethods(Reflect, [
     if (typeof (propertyKey) === 'string') {
       const keys = propertyKey.split(/(\.|\[|\])/).filter(v => v.length > 0);
       if (keys.length > 1) {
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+         
         const firstKey = keys.shift()!;
         const separator = keys.shift();
         const isArray = separator === '[';

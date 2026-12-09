@@ -141,8 +141,8 @@ describe('map', () => {
         map.merge([{ id: 'b', val: 9 }], {
           keyExtractor: item => item.id,
           mapMatchedTo: (existing, incoming) => ({ id: existing.toString(), val: (existing as number) + incoming.val }),
-        } as any);
-        expect((map.get('b') as any).val).to.equal(11);
+        } as never);
+        expect((map.get('b') as unknown as { val: number }).val).to.equal(11);
       });
 
       it('skips items that are deeply equal to the existing value', () => {
@@ -151,7 +151,7 @@ describe('map', () => {
         map.merge([{ v: 1 }], {
           keyExtractor: () => 'a',
           mapMatchedTo: () => { matchedCalled = true; return undefined; },
-        } as any);
+        } as never);
         expect(matchedCalled).to.be.false;
       });
 
@@ -160,7 +160,7 @@ describe('map', () => {
         map.merge([42], {
           keyExtractor: () => 'newKey',
           mapUnmatchedRightTo: item => item * 2,
-        } as any);
+        } as never);
         expect(map.get('newKey')).to.equal(84);
       });
 
@@ -169,7 +169,7 @@ describe('map', () => {
         map.merge([] as number[], {
           keyExtractor: v => String(v),
           mapUnmatchedLeftTo: value => (value as number) + 100,
-        } as any);
+        } as never);
         expect(map.get('a')).to.equal(101);
         expect(map.get('b')).to.equal(102);
       });

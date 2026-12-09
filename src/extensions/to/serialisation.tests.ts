@@ -56,7 +56,7 @@ describe('serialisation', () => {
     });
 
     it('applies a custom replacer before built-in serialisation', () => {
-      const result = serialise({ value: 42 }, (key, value) => {
+      const result = serialise({ value: 42 }, key => {
         if (key === 'value') return 'replaced';
       });
       expect(JSON.parse(result).value).to.equal('replaced');
@@ -134,7 +134,7 @@ describe('serialisation', () => {
 
     it('applies a custom reviver before built-in deserialisation', () => {
       const json = '{"name":"Alice","date":"2024-01-15T12:00:00.000Z"}';
-      const result = deserialise(json, (key, value) => {
+      const result = deserialise(json, key => {
         if (key === 'name') return 'Bob';
       }) as Record<string, unknown>;
       expect(result['name']).to.equal('Bob');

@@ -97,7 +97,7 @@ if (!Object.addMethods) {
             configurable: true,
             writable: true,
           });
-        } catch (error) {
+        } catch {
           // eslint-disable-next-line no-console
           console.error('An error has occurred trying to add the following method to the following target.', {
             target: target.constructor.name,
@@ -130,8 +130,8 @@ function parseObject<T extends object>(existingObject: T, newObject: T, checkFor
     const get = newGet ? () => {
       return newGet.call(existingObject);
     } : undefined;
-    const set = newSet ? (...args: any[]) => newSet.call(existingObject, args) : undefined;
-    const value = newValue !== undefined ? (typeof (newValue) === 'function' ? (...args: any[]) => newValue.apply(existingObject, args) :
+    const set = newSet ? (...args: unknown[]) => newSet.call(existingObject, args) : undefined;
+    const value = newValue !== undefined ? (typeof (newValue) === 'function' ? (...args: unknown[]) => newValue.apply(existingObject, args) :
       parseValue(existingValue, newValue, checkForOverridableItems, replacer)) : undefined;
     Object.defineProperty(existingObject, key, {
       ...otherProps,
@@ -268,7 +268,7 @@ Object.addMethods(Object, [
       if (is.function(value.toJSON)) return value.toJSON();
       if (existingObjects.has(value)) return { [stringifyUniqueObjectId]: existingObjects.get(value) };
       const id = uuid();
-      (value as any)[stringifyUniqueObjectId] = id;
+      (value as { [key: PropertyKey]: unknown })[stringifyUniqueObjectId] = id;
       existingObjects.set(value, id);
       return value;
     }, space);
