@@ -1,8 +1,7 @@
 /* eslint-disable max-classes-per-file */
-import { computeHash as hash } from './utils';
+import { computeHash as hash, type HashOptions } from './utils';
 import './math';
 
-type HashOptions = Parameters<typeof hash>[1];
 
 /** Options for `string.obfuscate`. */
 interface IObfuscateOptions {

@@ -1,11 +1,10 @@
 import type { Record, Disposable, AnyObject } from './global';
-import { computeHash as utilsHash } from './utils';
+import { computeHash as utilsHash, type HashOptions } from './utils';
 import { is } from './is';
 import { v4 as uuid } from 'uuid';
 import type { } from './array';
 import { DateTime } from 'luxon';
 
-type HashOptions = Parameters<typeof utilsHash>[1];
 
 const stringifyUniqueObjectId = Symbol('stringifyUniqueObjectId');
 

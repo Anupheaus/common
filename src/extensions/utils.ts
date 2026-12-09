@@ -1,12 +1,41 @@
 import objectHash from 'object-hash';
 
+/**
+ * Options for `computeHash`, `Object.hash` and `String.hash`; these are the `object-hash` options, declared here so the
+ * published types do not depend on `@types/object-hash` (which needs Node's `Buffer` type).
+ */
+export interface HashOptions {
+  /** Default `'sha1'`. */
+  algorithm?: string;
+  excludeKeys?: (key: string) => boolean;
+  /** Default `false`. */
+  excludeValues?: boolean;
+  /** Default `true` here, `false` in `object-hash`. */
+  ignoreUnknown?: boolean;
+  replacer?: (value: any) => any;
+  /** Default `true`. */
+  respectFunctionNames?: boolean;
+  /** Default `true`. */
+  respectFunctionProperties?: boolean;
+  /** Default `true`. */
+  respectType?: boolean;
+  /** Default `false`. */
+  unorderedArrays?: boolean;
+  /** Default `true`. */
+  unorderedObjects?: boolean;
+  /** Default `true`. */
+  unorderedSets?: boolean;
+  /** Default `'hex'`. */
+  encoding?: 'hex' | 'binary' | 'base64';
+}
+
 /** `object-hash` of `target` (SHA-1 hex by default, `ignoreUnknown` on); `''` for null or undefined. */
-export function computeHash(target: object | string, options?: objectHash.NormalOption): string {
+export function computeHash(target: object | string, options?: HashOptions): string {
   if (target == null) { return ''; }
   return objectHash(target, {
     ignoreUnknown: true,
     ...options,
-  });
+  } as objectHash.NormalOption);
   // if (value.length === 0 || length <= 0) { return ''; }
   // const createChunk = (chunkValue: string) => {
   //   let hval = 0x811c9dc5;

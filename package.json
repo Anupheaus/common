@@ -50,7 +50,6 @@
   "typings": "./dist/index.d.mts",
   "dependencies": {
     "@types/luxon": "^3.4.2",
-    "@types/object-hash": "^3.0.6",
     "fast-equals": "^6.0.0",
     "inflection": "^3.0.0",
     "just-diff": "^6.0.2",
@@ -85,6 +84,7 @@
     "@types/mocha": "^10.0.6",
     "@types/node": "^25.9.1",
     "@types/numeral": "^2.0.5",
+    "@types/object-hash": "^3.0.6",
     "@typescript-eslint/eslint-plugin": "^8.59.4",
     "@typescript-eslint/parser": "^8.59.4",
     "c8": "^11.0.0",

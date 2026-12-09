@@ -23,9 +23,6 @@ importers:
       '@types/luxon':
         specifier: ^3.4.2
         version: 3.7.1
-      '@types/object-hash':
-        specifier: ^3.0.6
-        version: 3.0.6
       fast-equals:
         specifier: ^6.0.0
         version: 6.0.0
@@ -72,6 +69,9 @@ importers:
       '@types/numeral':
         specifier: ^2.0.5
         version: 2.0.5
+      '@types/object-hash':
+        specifier: ^3.0.6
+        version: 3.0.6
       '@typescript-eslint/eslint-plugin':
         specifier: ^8.59.4
         version: 8.59.4(@typescript-eslint/parser@8.59.4(eslint@10.4.0)(typescript@6.0.3))(eslint@10.4.0)(typescript@6.0.3)

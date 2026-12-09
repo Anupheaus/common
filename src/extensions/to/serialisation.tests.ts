@@ -288,11 +288,22 @@ describe('serialisation', () => {
 
   });
 
-  describe('time taken grows in proportion to the size of the value (sc-5052)', () => {
-    const RUNS = 5;
-    /** Linear work doubles when the size doubles; quadratic work quadruples. 3 sits between, with room for noise. */
-    const MAX_GROWTH_WHEN_DOUBLED = 3;
-    const MAX_MS_FOR_50_000_KEYS = 1_000;
+  describe('work done grows in proportion to the size of the value (sc-5052)', () => {
+    /**
+     * Counts the entries the serialiser reads while copying objects, instead of timing it: the count is the same on a busy
+     * machine and a quiet one. Copying each level once reads every entry about once; copying a whole subtree again at every
+     * level reads each one once per level above it, so the count grows with depth × size.
+     */
+    const MAX_READS_PER_ENTRY = 3;
+
+    const countEntryReads = (delegate: () => void) => {
+      const { entries, values } = Object;
+      let reads = 0;
+      Object.entries = ((target: object) => { const result = entries(target); reads += result.length; return result; }) as typeof Object.entries;
+      Object.values = ((target: object) => { const result = values(target); reads += result.length; return result; }) as typeof Object.values;
+      try { delegate(); } finally { Object.entries = entries; Object.values = values; }
+      return reads;
+    };
 
     const wideObject = (keyCount: number) => {
       const result: Record<string, unknown> = {};
@@ -311,42 +322,23 @@ describe('serialisation', () => {
       return result;
     };
 
-    /** The median of several timed runs, after one warm-up run, so a single slow run does not decide the test. */
-    const medianMs = (delegate: () => void) => {
-      delegate();
-      const timings: number[] = [];
-      for (let run = 0; run < RUNS; run++) {
-        const startedAt = performance.now();
-        delegate();
-        timings.push(performance.now() - startedAt);
-      }
-      timings.sort((first, second) => first - second);
-      return timings[Math.floor(RUNS / 2)];
-    };
-
     const roundTrip = (value: unknown) => () => { deserialise(serialise(value)); };
 
-    it('a round trip of 20,000 keys at one level takes about twice as long as 10,000, not four times', () => {
-      const small = medianMs(roundTrip(wideObject(10_000)));
-      const large = medianMs(roundTrip(wideObject(20_000)));
-      expect(large / Math.max(small, 1)).to.be.lessThan(MAX_GROWTH_WHEN_DOUBLED);
-    }).timeout(60_000);
+    it('a round trip of 50,000 keys at one level reads each key a few times at most', () => {
+      expect(countEntryReads(roundTrip(wideObject(50_000)))).to.be.at.most(50_000 * MAX_READS_PER_ENTRY);
+    });
 
-    it('deserialising an object passed in directly grows in proportion to its key count', () => {
-      const small = medianMs(() => { deserialise(wideObject(10_000)); });
-      const large = medianMs(() => { deserialise(wideObject(20_000)); });
-      expect(large / Math.max(small, 1)).to.be.lessThan(MAX_GROWTH_WHEN_DOUBLED);
-    }).timeout(60_000);
-
-    it('a round trip of 50,000 keys at one level finishes in well under a second', () => {
-      expect(medianMs(roundTrip(wideObject(50_000)))).to.be.lessThan(MAX_MS_FOR_50_000_KEYS);
-    }).timeout(60_000);
+    it('reading an object passed in directly reads each key a few times at most', () => {
+      const object = wideObject(20_000);
+      expect(countEntryReads(() => { deserialise(object); })).to.be.at.most(20_000 * MAX_READS_PER_ENTRY);
+    });
 
     it('walks each level of a deeply nested object once, not once per level above it', () => {
-      const small = medianMs(roundTrip(deepObject(400, 20)));
-      const large = medianMs(roundTrip(deepObject(800, 20)));
-      expect(large / Math.max(small, 1)).to.be.lessThan(MAX_GROWTH_WHEN_DOUBLED);
-    }).timeout(60_000);
+      const levels = 800;
+      const leavesPerLevel = 20;
+      const entryCount = levels * (leavesPerLevel + 1);
+      expect(countEntryReads(roundTrip(deepObject(levels, leavesPerLevel)))).to.be.at.most(entryCount * MAX_READS_PER_ENTRY);
+    });
 
   });
 
